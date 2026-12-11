@@ -14,7 +14,7 @@ return [
         'كوتشينغ فردي سري للقادة التنفيذيين الذين يتعاملون مع قرارات معقدة ومسؤوليات أكبر ومراحل تغيير.'
     ),
     'hero' => [
-        'eyebrow' => tx('Learning & Leadership · Executive Coaching', 'التعلّم والقيادة · الكوتشينغ التنفيذي'),
+        'eyebrow' => tx('Learning, Growth & Wellbeing · Executive Coaching', 'التعلم والنمو والرفاه الوظيفي · الكوتشينغ التنفيذي'),
         'title' => tx('Lead with *clarity* when the stakes are highest', 'قُد *بوضوح* حين تكون المخاطر في أعلى مستوياتها'),
         'lead' => tx(
             'Executive coaching offers senior leaders a confidential space to think, reflect and strengthen the way they lead, decide and influence.',

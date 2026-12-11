@@ -57,6 +57,9 @@ class PageResource extends Resource
                             ->helperText('URL: /{slug} (Arabic: /ar/{slug}). System pages keep fixed URLs.'),
                         Select::make('template')->options(Page::TEMPLATES)->required()->native(false)->default('generic')
                             ->disabled(fn (?Page $record) => (bool) $record?->key),
+                        Select::make('parent_key')->label('Shown under (breadcrumb)')->native(false)->placeholder('— Top level —')
+                            ->options(fn () => \App\Models\ServiceCategory::query()->orderBy('sort')->get()->mapWithKeys(fn ($c) => [$c->key => t($c->title, 'en')])->all())
+                            ->helperText('Optional. E.g. Employee Wellbeing shows “Home › Learning, Growth & Wellbeing › Employee Wellbeing”. If you change the URL slug, update the menu links too.'),
                         Toggle::make('is_published')->label('Published')->default(true),
                         TextInput::make('sort')->numeric()->default(0),
                     ]),

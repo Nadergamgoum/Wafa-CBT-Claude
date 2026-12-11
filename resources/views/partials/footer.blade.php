@@ -7,6 +7,9 @@
     $address = t(setting('contact.address'));
     $hours = t(setting('contact.hours'));
     $linkFor = fn ($i) => ($i['type'] ?? 'url') === 'route' && \Illuminate\Support\Facades\Route::has($i['target'] ?? '') ? lroute($i['target']) : link_url($i['target'] ?? '');
+    // Categories whose header menu item has dropdown links list those links instead of their services.
+    $catLinks = collect(\App\Models\Menu::items('header'))->filter(fn ($i) => ($i['type'] ?? null) === 'category' && ! empty($i['children']))
+        ->mapWithKeys(fn ($i) => [$i['target'] => collect($i['children'])->filter(fn ($c) => ($c['enabled'] ?? true))->values()]);
 @endphp
 <footer class="site-footer on-dark">
     <div class="container">
@@ -33,9 +36,15 @@
                     <div>
                         <p class="footer__title">{{ $cat->navLabel() }}</p>
                         <ul class="footer__links">
-                            @foreach ($cat->publishedServices as $s)
-                                <li><a href="{{ $s->url() }}">{{ $s->navLabel() }}</a></li>
-                            @endforeach
+                            @if ($catLinks->has($cat->key))
+                                @foreach ($catLinks[$cat->key] as $l)
+                                    <li><a href="{{ $linkFor($l) }}">{{ t($l['label'] ?? null) }}</a></li>
+                                @endforeach
+                            @else
+                                @foreach ($cat->publishedServices as $s)
+                                    <li><a href="{{ $s->url() }}">{{ $s->navLabel() }}</a></li>
+                                @endforeach
+                            @endif
                         </ul>
                     </div>
                 @endforeach

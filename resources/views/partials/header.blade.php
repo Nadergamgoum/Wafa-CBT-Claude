@@ -3,7 +3,7 @@
     use App\Support\Locales;
     $items = \App\Models\Menu::items('header');
     $categories = Content::categories();
-    $activeKey = isset($service) ? $service->category?->key : (isset($category) && $category instanceof \App\Models\ServiceCategory ? $category->key : null);
+    $activeKey = isset($service) ? $service->category?->key : (isset($category) && $category instanceof \App\Models\ServiceCategory ? $category->key : (isset($page) && $page instanceof \App\Models\Page ? $page->parent_key : null));
     $routeName = preg_replace('/^ar\./', '', (string) optional(request()->route())->getName());
     $resolve = function (array $item) use ($categories, &$resolve) {
         $type = $item['type'] ?? 'url';
@@ -13,13 +13,18 @@
             'route' => \Illuminate\Support\Facades\Route::has($target) ? ['url' => lroute($target), 'label' => t($item['label'] ?? null), 'route' => $target] : null,
             default => $target !== '' ? ['url' => link_url($target), 'label' => t($item['label'] ?? null)] : null,
         };
-        if ($entry && $type !== 'category') {
-            // Optional dropdown children (managed in Admin → Menus).
-            $entry['children'] = collect($item['children'] ?? [])->filter(fn ($ch) => ($ch['enabled'] ?? true))->map($resolve)->filter()->values();
+        if ($entry) {
+            // Optional dropdown links (Admin → Menus). On a service category they replace the automatic service list.
+            $entry['children'] = collect($item['children'] ?? [])->filter(fn ($ch) => ($ch['enabled'] ?? true) && ($ch['type'] ?? 'url') !== 'category')
+                ->map(fn ($ch) => ($r = $resolve($ch)) ? $r + ['icon' => $ch['icon'] ?? null, 'description' => t($ch['description'] ?? null)] : null)->filter()->values();
         }
         return $entry;
     };
     $nav = collect($items)->filter(fn ($i) => ($i['enabled'] ?? true))->map($resolve)->filter()->values();
+    // A menu item is active when the current page is the item itself or one of its dropdown links.
+    $here = rtrim(url()->current(), '/');
+    $isHere = fn (?string $u) => $u && rtrim(strtok($u, '#'), '/') === $here;
+    $nav = $nav->map(fn ($e) => $e + ['active_child' => ($e['children'] ?? collect())->contains(fn ($c) => $isHere($c['url']))]);
     $mobileExtra = collect(\App\Models\Menu::items('mobile'))->filter(fn ($i) => ($i['enabled'] ?? true))->map($resolve)->filter()->values();
     $showSwitch = (bool) (setting('general.language_switcher') ?? true);
     $other = Locales::other();
@@ -32,17 +37,17 @@
         <nav class="nav" aria-label="{{ __('site.main_navigation') }}">
             @foreach ($nav as $i => $entry)
                 @if (isset($entry['category']))
-                    @php $cat = $entry['category']; $isActive = $activeKey === $cat->key; @endphp
+                    @php $cat = $entry['category']; $isActive = $activeKey === $cat->key || $entry['active_child']; @endphp
                     <div class="nav__item" data-mega>
                         <button type="button" class="nav__link {{ $isActive ? 'is-active' : '' }}" aria-expanded="false" aria-controls="mega-{{ $cat->key }}">
                             {{ $entry['label'] }} {!! icon('chevron-down') !!}
                         </button>
                         <div class="mega" id="mega-{{ $cat->key }}" data-mega-panel>
-                            @include('partials.mega', ['cat' => $cat])
+                            @include('partials.mega', ['cat' => $cat, 'links' => $entry['children']])
                         </div>
                     </div>
                 @elseif (($entry['children'] ?? collect())->isNotEmpty())
-                    @php $isActive = isset($entry['route']) && str_starts_with($routeName, explode('.', $entry['route'])[0]); @endphp
+                    @php $isActive = (isset($entry['route']) && str_starts_with($routeName, explode('.', $entry['route'])[0])) || $entry['active_child']; @endphp
                     <div class="nav__item nav__item--dd" data-mega>
                         <button type="button" class="nav__link {{ $isActive ? 'is-active' : '' }}" aria-expanded="false" aria-controls="dd-{{ $i }}">
                             {{ $entry['label'] }} {!! icon('chevron-down') !!}
@@ -85,17 +90,25 @@
         <nav class="drawer__body" aria-label="{{ __('site.mobile_navigation') }}">
             @foreach ($nav as $i => $entry)
                 @if (isset($entry['category']))
-                    @php $cat = $entry['category']; $isActive = $activeKey === $cat->key; @endphp
+                    @php $cat = $entry['category']; $isActive = $activeKey === $cat->key || $entry['active_child']; @endphp
                     <div class="mnav__group">
                         <button type="button" class="mnav__toggle {{ $isActive ? 'is-active' : '' }}" aria-expanded="{{ $isActive ? 'true' : 'false' }}" aria-controls="mnav-{{ $cat->key }}" data-mnav>
                             {{ $entry['label'] }} {!! icon('chevron-down') !!}
                         </button>
                         <div class="mnav__sub" id="mnav-{{ $cat->key }}" @unless($isActive) hidden @endunless>
-                            @foreach ($cat->publishedServices as $s)
-                                <a href="{{ $s->url() }}" class="{{ $s->family === 'medical' ? 'is-flagship' : '' }}" @if(isset($service) && $service->id === $s->id) aria-current="page" @endif>
-                                    <span class="ico">{!! icon($s->icon ?: 'shield-check') !!}</span>{{ $s->navLabel() }}
-                                </a>
-                            @endforeach
+                            @if ($entry['children']->isNotEmpty())
+                                @foreach ($entry['children'] as $child)
+                                    <a href="{{ $child['url'] }}" @if($isHere($child['url'])) aria-current="page" @endif>
+                                        <span class="ico">{!! icon($child['icon'] ?: 'arrow-right') !!}</span>{{ $child['label'] }}
+                                    </a>
+                                @endforeach
+                            @else
+                                @foreach ($cat->publishedServices as $s)
+                                    <a href="{{ $s->url() }}" class="{{ $s->family === 'medical' ? 'is-flagship' : '' }}" @if(isset($service) && $service->id === $s->id) aria-current="page" @endif>
+                                        <span class="ico">{!! icon($s->icon ?: 'shield-check') !!}</span>{{ $s->navLabel() }}
+                                    </a>
+                                @endforeach
+                            @endif
                             <a href="{{ $cat->url() }}" class="all">{{ __('site.view_all') }} — {{ t($cat->title) }} {!! icon('arrow-right', 'icon flip-rtl') !!}</a>
                         </div>
                     </div>

@@ -63,7 +63,7 @@ class BlockBuilder
                     $out[] = Repeater::make($name)->label($label)
                         ->schema(static::fields($config))
                         ->collapsible()->collapsed()->cloneable()->reorderableWithButtons()
-                        ->itemLabel(fn (array $state) => Str::limit(trim(str_replace('*', '', (string) ($state['title']['en'] ?? $state['label']['en'] ?? $state['q']['en'] ?? $state['name']['en'] ?? $state['caption']['en'] ?? $state['value']['en'] ?? ''))) ?: 'Item', 70))
+                        ->itemLabel(fn (array $state) => Str::limit(trim(str_replace('*', '', (string) ($state['title']['en'] ?? $state['label']['en'] ?? $state['q']['en'] ?? $state['name']['en'] ?? $state['caption']['en'] ?? $state['value']['en'] ?? ''))) ?: 'Item', 70).((($state['enabled'] ?? true) === false) ? ' (hidden)' : ''))
                         ->addActionLabel('Add item')
                         ->columnSpanFull();
                 }
@@ -79,7 +79,10 @@ class BlockBuilder
                 'icon' => static::iconSelect($name, $label),
                 'link' => TextInput::make($name)->label($label)->maxLength(500)
                     ->helperText('A site path such as /contact#contact-form (the Arabic version is added automatically), a full https:// URL, #section-anchor or @whatsapp.'),
-                'toggle' => Toggle::make($name)->label($label),
+                'toggle' => Toggle::make($name)->label($key === 'enabled' ? 'Show on the website' : $label)->default($key === 'enabled'),
+                'slug' => TextInput::make($name)->label($label)->maxLength(60)->regex('/^[a-z0-9-]*$/')
+                    ->helperText('Lower-case letters, numbers and dashes. Used for direct links, e.g. /employee-wellbeing#your-anchor.'),
+                'art' => Select::make($name)->label('Built-in illustration (used when no image is selected)')->options(static::artOptions())->native(false),
                 'number' => TextInput::make($name)->label($label)->numeric()->minValue(0)->maxValue(50),
                 'services' => Select::make($name)->label($label)->multiple()->native(false)
                     ->options(fn () => Service::query()->orderBy('sort')->get()->mapWithKeys(fn ($s) => [$s->id => t($s->title, 'en')])->all())
@@ -140,6 +143,9 @@ class BlockBuilder
             'cta2_label' => 'Secondary button text', 'cta2_link' => 'Secondary button link',
             'lead' => 'Introduction', 'q' => 'Question', 'a' => 'Answer', 'items' => 'Items',
             'chips' => 'Floating highlight cards', 'image_side' => 'Image position',
+            'anchor' => 'Anchor ID', 'points_title' => 'List heading', 'points' => 'What it can include (one per line)',
+            'value_title' => 'Value heading', 'value' => 'Value for employers and employees', 'note' => 'Important note (optional)',
+            'photos' => 'Photo gallery (optional)', 'index_title' => 'Index heading',
             'limit' => 'Number of items', 'points' => 'Bullet points',
             default => Str::headline($key),
         };
@@ -159,6 +165,7 @@ class BlockBuilder
             'quote', 'testimonials' => 'heroicon-o-chat-bubble-left-right',
             'accordion' => 'heroicon-o-bars-3-bottom-left',
             'logos' => 'heroicon-o-building-office-2',
+            'service_areas' => 'heroicon-o-sparkles',
             'programs', 'program_categories', 'formats' => 'heroicon-o-academic-cap',
             'insights' => 'heroicon-o-newspaper',
             'ecosystem', 'model', 'dimensions' => 'heroicon-o-squares-2x2',

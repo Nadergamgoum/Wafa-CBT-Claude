@@ -179,6 +179,57 @@ def s_document():
             + f'<circle cx="430" cy="440" r="80" fill="url(#tg)"/><path d="M400 440l22 22 40-46" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>')
 
 
+def s_wellbeing():
+    """Sun + leaf over a small group: the overall Employee Wellbeing theme."""
+    return (f'<circle cx="300" cy="230" r="150" fill="url(#gg)"/>'
+            + ''.join(f'<rect x="296" y="24" width="8" height="40" rx="4" fill="{GOLD}" transform="rotate({a} 300 230)" opacity=".8"/>' for a in range(0, 360, 30))
+            + '<path d="M300 300c-60-40-70-120-10-170 60 50 60 130 10 170z" fill="#fff" opacity=".9"/><path d="M300 300V170" stroke="#0e7f75" stroke-width="6" stroke-linecap="round"/>'
+            + bust(190, 560, .95, TEAL) + bust(300, 575, 1.0, NAVY) + bust(410, 560, .95, '#5b6670'))
+
+
+def s_events():
+    """Bunting + people: wellbeing days and corporate events."""
+    flags = ''.join(f'<path d="M{60 + i*80} {70 + (i % 2)*12}l40 0-20 46z" fill="{[TEAL, GOLD, NAVY][i % 3]}"/>' for i in range(6))
+    return ('<path d="M40 70Q300 120 560 70" fill="none" stroke="#1b2023" stroke-width="4" opacity=".4"/>' + flags
+            + f'<rect x="90" y="340" width="420" height="34" rx="17" fill="{NAVY}" opacity=".12"/>'
+            + bust(150, 560, .9, TEAL) + bust(260, 545, .95, NAVY) + bust(370, 560, .9, GOLD, '#6fd6cc') + bust(470, 550, .85, '#5b6670')
+            + f'<g transform="translate(300 220)"><circle r="62" fill="url(#tg)"/><path d="M-26 0c0-16 12-26 26-14 14-12 26-2 26 14 0 18-26 34-26 34S-26 18-26 0z" fill="#fff"/></g>')
+
+
+def s_activity():
+    """Movement: a person mid-stride with a heart-rate line."""
+    return (f'<circle cx="300" cy="300" r="220" fill="url(#tg)" opacity=".18"/>'
+            f'<circle cx="320" cy="140" r="42" fill="{NAVY}"/>'
+            f'<path d="M320 190l-40 120 60 60-20 120M300 250l-90 40M330 240l80 60M280 310l-70 150" stroke="{NAVY}" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+            f'<path d="M60 520h120l30-50 40 90 40-130 30 90h220" fill="none" stroke="{TEAL}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def s_mind():
+    """Head profile with a calm, open centre: mental health awareness."""
+    return (f'<path d="M200 560v-90c-60-30-90-90-90-160 0-120 90-210 210-210s200 80 200 190c0 40-10 60-30 80l30 70-50 10v60c0 30-20 50-50 50h-70v0" fill="url(#ng)"/>'
+            f'<circle cx="320" cy="270" r="90" fill="#fff" opacity=".95"/>'
+            f'<path d="M320 300c-40-30-60-50-60-75 0-18 14-30 30-30 14 0 24 8 30 18 6-10 16-18 30-18 16 0 30 12 30 30 0 25-20 45-60 75z" fill="{TEAL}"/>'
+            f'<circle cx="470" cy="120" r="36" fill="{GOLD}" opacity=".9"/><circle cx="525" cy="190" r="18" fill="{GOLD}" opacity=".6"/>')
+
+
+def s_stress():
+    """A rough wave becoming a calm one: stress management."""
+    return (f'<rect x="60" y="120" width="480" height="380" rx="28" fill="#fff" filter="url(#sh)"/>'
+            f'<path d="M100 260l30-60 30 90 30-110 30 120 30-80 20 40" fill="none" stroke="{NAVY}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>'
+            f'<path d="M300 300c40-60 80-60 120 0s80 60 100 0" fill="none" stroke="{TEAL}" stroke-width="12" stroke-linecap="round"/>'
+            f'<path d="M260 300h30" stroke="{GOLD}" stroke-width="10" stroke-linecap="round"/>'
+            + ''.join(f'<rect x="{110 + i*85}" y="400" width="60" height="{30 + (i % 3)*20}" rx="8" fill="{TEAL if i > 2 else NAVY}" opacity="{.9 if i > 2 else .25}"/>' for i in range(5)))
+
+
+def s_balance():
+    """Balance scale with work and home: work-life balance."""
+    return (f'<path d="M300 120v400M200 520h200" stroke="{NAVY}" stroke-width="16" stroke-linecap="round"/>'
+            f'<path d="M110 200h380" stroke="{NAVY}" stroke-width="12" stroke-linecap="round"/><circle cx="300" cy="120" r="22" fill="{GOLD}"/>'
+            f'<path d="M110 200l-60 140h120zM490 200l-60 140h120z" fill="none" stroke="{NAVY}" stroke-width="5" opacity=".5"/>'
+            f'<g transform="translate(110 330)"><rect x="-70" y="-10" width="140" height="22" rx="11" fill="url(#ng)"/><rect x="-40" y="-70" width="80" height="58" rx="8" fill="{NAVY}"/><rect x="-14" y="-84" width="28" height="16" rx="5" fill="none" stroke="{NAVY}" stroke-width="6"/></g>'
+            f'<g transform="translate(490 330)"><rect x="-70" y="-10" width="140" height="22" rx="11" fill="url(#tg)"/><path d="M-44-12v-46l44-34 44 34v46z" fill="{TEAL}"/><rect x="-12" y="-44" width="24" height="32" rx="4" fill="#fff"/></g>')
+
+
 SUBJECTS = {
     'medical': s_medical, 'life': s_life, 'auto': s_auto, 'property': s_property, 'hr': s_network,
     'od': s_od, 'training': s_training, 'business_coaching': s_growth, 'executive_coaching': s_exec,
@@ -244,5 +295,13 @@ for i, (c1, c2) in enumerate([(TEAL_L, SKY), ('#e6ecea', TEAL_L), (SKY, '#e6ecea
 for i, sub in enumerate([s_training, s_network, s_growth, s_exec], start=1):
     bg = (DEEP, '#1a2023') if i == 4 else ('#f3f4f2', IVORY)
     write(f'program-{i}', svg(1200, 800, blobs(1200, 800, '#e6ecea', TEAL_L) + place(sub(), 350, 90, 1.05), *bg))
+
+# Employee Wellbeing: hero and one illustration per service area
+write('wellbeing', svg(1200, 1000, blobs(1200, 1000, TEAL_L, '#e6ecea') + place(s_wellbeing(), 300, 140, 1.25)
+                       + card(70, 130, 330, 96, 'check', TEAL) + card(800, 790, 340, 110, 'avatar', TEAL), IVORY, MIST))
+for name, sub, bgs in [('wb-events', s_events, (IVORY, MIST)), ('wb-activities', s_activity, (MIST, '#e3f0ef')),
+                       ('wb-mental', s_mind, ('#eef1f2', MIST)), ('wb-stress', s_stress, ('#f3f4f2', IVORY)),
+                       ('wb-balance', s_balance, (MIST, IVORY))]:
+    write(name, svg(1200, 900, blobs(1200, 900, TEAL_L, '#e6ecea') + place(sub(), 300, 60, 1.3), *bgs))
 
 print('art:', len(list(OUT.glob('*.svg'))), 'files')

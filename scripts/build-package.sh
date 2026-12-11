@@ -15,7 +15,7 @@ echo "› Building front-end assets"
 echo "› Staging application"
 APP=$STAGE/wafa-app
 mkdir -p "$APP"
-EXCLUDES=(--exclude='.git/' --exclude='.github/' --exclude='node_modules/' --exclude='vendor/' --exclude='dist/' --exclude='public/' --exclude='tests/' --exclude='.env' --exclude='.env.backup' --exclude='.phpunit.result.cache' --exclude='storage/logs/*' --exclude='storage/framework/cache/data/*' --exclude='storage/framework/sessions/*' --exclude='storage/framework/views/*' --exclude='storage/app/livewire-tmp/*' --exclude='database/*.sqlite' --exclude='scripts/' --exclude='docs/' --exclude='deploy/' --exclude='.env.install' --exclude='*.log')
+EXCLUDES=(--exclude='.git/' --exclude='.github/' --exclude='node_modules/' --exclude='vendor/' --exclude='dist/' --exclude='public/' --exclude='tests/' --exclude='.env' --exclude='.env.backup' --exclude='.phpunit.result.cache' --exclude='storage/logs/*' --exclude='storage/framework/cache/data/*' --exclude='storage/framework/sessions/*' --exclude='storage/framework/views/*' --exclude='storage/app/livewire-tmp/*' --exclude='database/*.sqlite' --exclude='scripts/' --exclude='brand/' --exclude='docs/' --exclude='deploy/' --exclude='.env.install' --exclude='*.log')
 rsync -a "${EXCLUDES[@]}" "$ROOT/" "$APP/"
 (cd "$APP" && rm -rf vendor && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --prefer-dist --no-interaction --quiet --no-scripts)
 # Strip VCS metadata and package test suites, then build the optimized autoloader.
@@ -36,12 +36,13 @@ cp "$ROOT/public/uploads/.htaccess" "$PUB/uploads/.htaccess"
 cp "$ROOT/deploy/public_html-index.php" "$PUB/index.php"
 
 echo "› Adding documentation"
-cp -r "$ROOT/docs" "$STAGE/docs"
+cp -r "$ROOT/docs" "$STAGE/docs" && rm -rf "$STAGE"/docs/screenshots-*
 cp "$ROOT/docs/DEPLOYMENT.md" "$STAGE/README-DEPLOYMENT.md"
 
 echo "› Creating archives"
-rm -f "$OUT"/wafa-hostinger-deploy-*.zip "$OUT"/wafa-source-*.zip
+rm -f "$OUT"/wafa-hostinger-deploy-*.zip "$OUT"/wafa-source-*.zip "$OUT"/wafa-logo-print-ready-*.zip
 (cd "$STAGE" && zip -qr9 "$OUT/wafa-hostinger-deploy-$DATE.zip" wafa-app public_html docs README-DEPLOYMENT.md)
+(cd "$ROOT/brand" && zip -qr9 "$OUT/wafa-logo-print-ready-$DATE.zip" print-ready)
 (cd "$ROOT" && git archive --format=zip -9 --prefix=wafa-source/ -o "$OUT/wafa-source-$DATE.zip" HEAD)
 rm -rf "$STAGE"
 ls -lh "$OUT"

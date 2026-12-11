@@ -14,6 +14,10 @@ Options -Indexes
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+    # Canonical host without "www" (wafa-cbt.com). Matches the current live site's behaviour.
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
     # Block dotfiles (.env, .git …) and common sensitive file types anywhere under the web root.
     RewriteRule (^|/)\.(?!well-known/) - [F,L]
     RewriteRule \.(env|log|sql|sqlite|bak|zip|tar|gz|ini|sh|lock|json\.dist|md)$ - [F,L,NC]

@@ -13,6 +13,8 @@ hosting with no Node.js, Redis, workers or root access.
 | [`docs/PROJECT-OVERVIEW.md`](docs/PROJECT-OVERVIEW.md) | Sitemap, design direction, service-page differentiation, mobile UX, CMS, SEO, security, QA, open items |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Step-by-step Hostinger deployment, SMTP, cron, backups, local preview |
 | [`docs/ADMIN-GUIDE.md`](docs/ADMIN-GUIDE.md) | How to use the CMS |
+| [`docs/PRODUCTION-MIGRATION.md`](docs/PRODUCTION-MIGRATION.md) | Stage2 → wafa-cbt.com backup, cutover, launch checks and rollback (not executed) |
+| [`brand/print-ready/`](brand/print-ready/README.md) | Official logo: print-ready CMYK PDF, SVG, high-res PNG, colour references |
 | [`docs/CONTENT-NOTES.md`](docs/CONTENT-NOTES.md) | Reconciliation with wafa-cbt.com: verified facts, pending claims, redirect map, content to confirm |
 | [`docs/IMAGE-BRIEF.md`](docs/IMAGE-BRIEF.md) | Photography brief per image slot |
 

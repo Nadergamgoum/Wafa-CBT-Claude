@@ -10,7 +10,7 @@ return [
     ),
     'sections' => [
         B('hero_home', [
-            'eyebrow' => tx('Medical insurance · Employee benefits · People solutions', 'التأمين الطبي · مزايا الموظفين · حلول الموارد البشرية'),
+            'eyebrow' => tx('Consulting, Brokerage, & Training', 'الاستشارات والوساطة التأمينية والتدريب'),
             'title' => tx("Protecting People.\n*Strengthening Businesses.*", "نحمي الأفراد.\n*ونمكّن المؤسسات.*"),
             'lead' => tx(
                 'Integrated medical insurance, employee benefits and people solutions designed around your organization.',

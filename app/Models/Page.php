@@ -21,7 +21,7 @@ class Page extends Model
         'generic' => 'Generic content page',
     ];
 
-    protected $fillable = ['key', 'slug', 'template', 'title', 'intro', 'hero_image_id', 'sections', 'seo', 'is_published', 'sort'];
+    protected $fillable = ['key', 'slug', 'template', 'parent_key', 'title', 'intro', 'hero_image_id', 'sections', 'seo', 'is_published', 'sort'];
 
     protected $casts = ['title' => 'array', 'intro' => 'array', 'sections' => 'array', 'seo' => 'array', 'is_published' => 'boolean'];
 

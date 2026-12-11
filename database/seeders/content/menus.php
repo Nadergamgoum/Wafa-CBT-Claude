@@ -4,7 +4,7 @@ return [
     'header' => ['name' => 'Header navigation', 'items' => [
         ['type' => 'category', 'target' => 'insurance', 'label' => tx('Insurance', 'التأمين'), 'enabled' => true],
         ['type' => 'category', 'target' => 'people', 'label' => tx('People & Organization', 'الأفراد والمؤسسة'), 'enabled' => true],
-        ['type' => 'category', 'target' => 'learning', 'label' => tx('Learning & Leadership', 'التعلّم والقيادة'), 'enabled' => true],
+        require __DIR__.'/nav-learning.php',
         ['type' => 'route', 'target' => 'about', 'label' => tx('About', 'من نحن'), 'enabled' => true],
         ['type' => 'route', 'target' => 'insights.index', 'label' => tx('Insights', 'رؤى ومقالات'), 'enabled' => true],
         ['type' => 'route', 'target' => 'contact', 'label' => tx('Contact', 'تواصل معنا'), 'enabled' => true],

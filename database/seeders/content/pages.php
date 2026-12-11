@@ -147,6 +147,8 @@ return [
             B('cta_band', ['layout' => 'soft', 'eyebrow' => tx('For your team', 'لفريقك'), 'title' => tx('Request a corporate *engagement program*', 'اطلب *برنامج تفاعل مؤسسي*'), 'lead' => tx('Tell us about your team and what you would like the session to achieve.', 'حدّثنا عن فريقك وما تودّ أن تحققه الجلسة.'), 'cta_label' => tx('Request a Corporate Engagement Program', 'اطلب برنامج تفاعل مؤسسي'), 'cta_link' => '/contact#contact-form', 'cta2_label' => tx('Chat on WhatsApp', 'تواصل عبر واتساب'), 'cta2_link' => '@whatsapp']),
         ],
     ],
+    require __DIR__.'/page-wellbeing.php',
+    require __DIR__.'/page-coaching.php',
     [
         'key' => 'privacy', 'slug' => 'privacy-policy', 'template' => 'legal', 'sort' => 10,
         'title' => tx('Privacy policy', 'سياسة الخصوصية'),

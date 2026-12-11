@@ -52,7 +52,13 @@ class PageController extends Controller
     protected function render(Page $page, string $view)
     {
         $seo = Seo::forModel($page, t($page->title), t($page->intro), fn ($l) => $page->url($l));
-        $seo->crumbs([[__('site.home'), lroute('home')], [t($page->title), $page->url()]]);
+        $crumbs = [[__('site.home'), lroute('home')]];
+        // Pages filed under a service category (e.g. Employee Wellbeing) show it in the breadcrumb trail.
+        if ($page->parent_key && ($parent = Content::category($page->parent_key))) {
+            $crumbs[] = [t($parent->title), $parent->url()];
+        }
+        $crumbs[] = [t($page->title), $page->url()];
+        $seo->crumbs($crumbs);
         $seo->addSchema(Schema::breadcrumbs($seo->breadcrumbs));
         if ($page->key === 'contact' || $page->key === 'about') {
             $seo->addSchema(Schema::organization());

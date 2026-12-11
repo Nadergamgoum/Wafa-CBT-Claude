@@ -17,8 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['locale' => SetLocale::class]);
-        $middleware->prepend(SecurityHeaders::class);
-        $middleware->web(prepend: [HandleRedirects::class], append: [MaintenanceMode::class]);
+        // Global (not only the web group): legacy URLs such as /wp-login.php or /portfolio/a/b match no route.
+        $middleware->prepend([SecurityHeaders::class, HandleRedirects::class]);
+        $middleware->web(append: [MaintenanceMode::class]);
         // The analytics beacon is anonymous, rate-limited and writes no user data.
         $middleware->validateCsrfTokens(except: ['t']);
     })

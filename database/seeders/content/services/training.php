@@ -15,7 +15,7 @@ return [
         'تطوير مهارات تدفع النمو: برامج تدريبية مؤثرة تُلهم التغيير وتبني الثقة وتعزّز أداء الفرق، وتُقدَّم كورش عمل مخصّصة داخل المؤسسة أو عبر الإنترنت.'
     ),
     'hero' => [
-        'eyebrow' => tx('Learning & Leadership · Training', 'التعلّم والقيادة · التدريب'),
+        'eyebrow' => tx('Learning, Growth & Wellbeing · Training', 'التعلم والنمو والرفاه الوظيفي · التدريب'),
         'title' => tx('Developing skills that *drive growth*', 'تطوير مهارات *تدفع النمو*'),
         'lead' => tx(
             'We design impactful training programs that inspire change, build confidence and strengthen team performance.',

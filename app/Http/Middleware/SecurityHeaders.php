@@ -33,6 +33,9 @@ class SecurityHeaders
             $h->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         $h->remove('X-Powered-By');
+        if (\App\Support\Seo::isStagingHost($request->getHost()) || config('app.force_noindex')) {
+            $h->set('X-Robots-Tag', 'noindex, nofollow'); // staging copies must never be indexed (pages, files, sitemap)
+        }
 
         $isAdmin = $request->is('admin', 'admin/*', 'livewire/*', 'livewire-*/*', 'filament/*');
         $type = (string) $h->get('Content-Type');

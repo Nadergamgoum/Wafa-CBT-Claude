@@ -14,7 +14,7 @@ return [
     ['/medical-insurance', '/insurance/medical-insurance', 301, $legit],
     ['/hr-consulting', '/people-organization/hr-consulting', 301, $legit],
     ['/training', '/learning-leadership/training', 301, $legit],
-    ['/coaching', '/learning-leadership', 301, $legit.' (coaching overview; no single coaching page existed)'],
+    ['/coaching', '/business-executive-coaching', 301, $legit.' (coaching hub)'],
     ['/events', '/corporate-engagements', 301, $legit],
     ['/contact-us', '/contact', 301, $legit],
     ['/blog', '/insights', 301, $legit],
@@ -43,4 +43,10 @@ return [
     ['/collar-brings-back-coffee-brewing-ritual', null, 410, $demo],
     ['/green-interior-design-inspiration', null, 410, $demo],
     ['/exploring-atlantas-modern-homes', null, 410, $demo],
+
+    // WordPress system URLs that bots keep requesting after the switch.
+    ['/wp-admin*', null, 410, $wp = 'WordPress system URL (site no longer runs WordPress)'],
+    ['/wp-login.php', null, 410, $wp],
+    ['/xmlrpc.php', null, 410, $wp],
+    ['/wp-json*', null, 410, $wp],
 ];

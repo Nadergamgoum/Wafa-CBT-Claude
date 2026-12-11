@@ -23,12 +23,22 @@
     @endif
     <div class="mega__list">
         <p class="mega__heading">{{ $flagship ? __('site.more_insurance') : __('site.services') }}</p>
-        @foreach ($rest as $s)
-            <a class="mega__link" href="{{ $s->url() }}">
-                <span class="ico">{!! icon($s->icon ?: 'shield-check') !!}</span>
-                <span><strong>{{ $s->navLabel() }}</strong><span class="d">{{ \Illuminate\Support\Str::limit(t($s->summary), 90) }}</span></span>
-            </a>
-        @endforeach
+        @if (isset($links) && $links->isNotEmpty())
+            {{-- Dropdown links configured in Admin → Menus replace the automatic service list. --}}
+            @foreach ($links as $l)
+                <a class="mega__link" href="{{ $l['url'] }}">
+                    <span class="ico">{!! icon($l['icon'] ?: 'arrow-right') !!}</span>
+                    <span><strong>{{ $l['label'] }}</strong>@if($l['description'])<span class="d">{{ $l['description'] }}</span>@endif</span>
+                </a>
+            @endforeach
+        @else
+            @foreach ($rest as $s)
+                <a class="mega__link" href="{{ $s->url() }}">
+                    <span class="ico">{!! icon($s->icon ?: 'shield-check') !!}</span>
+                    <span><strong>{{ $s->navLabel() }}</strong><span class="d">{{ \Illuminate\Support\Str::limit(t($s->summary), 90) }}</span></span>
+                </a>
+            @endforeach
+        @endif
     </div>
     <div class="mega__aside">
         <p class="mega__heading">{{ t($cat->title) }}</p>

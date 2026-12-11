@@ -31,7 +31,7 @@ return [
     'view_all' => 'عرض الكل',
     'learn_more' => 'اعرف المزيد',
     'training_programs' => 'البرامج التدريبية',
-    'learning_leadership' => 'التعلّم والقيادة',
+    'learning_leadership' => 'التعلم والنمو والرفاه الوظيفي',
     'all_programs' => 'عرض جميع البرامج',
     'insights' => 'رؤى ومقالات',
     'all_insights' => 'جميع المقالات',
@@ -96,4 +96,6 @@ return [
     'maintenance_title' => 'سنعود قريبًا',
     'maintenance_text' => 'يجري تحديث الموقع حاليًا. يُرجى المحاولة لاحقًا أو التواصل معنا مباشرة.',
     'engagement_cta_text' => 'حدّثنا عن فريقك وما تودّ أن تحققه الجلسة.',
+    'what_it_includes' => 'ما يمكن أن يتضمّنه',
+    'why_it_matters' => 'لماذا يهمّ',
 ];

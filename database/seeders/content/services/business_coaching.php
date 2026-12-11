@@ -14,7 +14,7 @@ return [
         'كوتشينغ منظّم لأصحاب الأعمال والمديرين الذين يسعون إلى أولويات أوضح وقرارات أفضل وتقدّم مستمر نحو أهدافهم.'
     ),
     'hero' => [
-        'eyebrow' => tx('Learning & Leadership · Business Coaching', 'التعلّم والقيادة · كوتشينغ الأعمال'),
+        'eyebrow' => tx('Learning, Growth & Wellbeing · Business Coaching', 'التعلم والنمو والرفاه الوظيفي · كوتشينغ الأعمال'),
         'title' => tx('Turn ambition into *focused action*', 'حوّل الطموح إلى *عمل مركّز*'),
         'lead' => tx(
             'Business coaching gives you dedicated time, structure and an objective partner to work on your business — not only in it.',

@@ -31,7 +31,7 @@ return [
     'view_all' => 'View all',
     'learn_more' => 'Learn more',
     'training_programs' => 'Training Programs',
-    'learning_leadership' => 'Learning & Leadership',
+    'learning_leadership' => 'Learning, Growth & Wellbeing',
     'all_programs' => 'View all programs',
     'insights' => 'Insights',
     'all_insights' => 'All insights',
@@ -96,4 +96,6 @@ return [
     'maintenance_title' => 'We will be back shortly',
     'maintenance_text' => 'The website is being updated. Please check back soon — or contact us directly.',
     'engagement_cta_text' => 'Tell us about your team and what you would like the session to achieve.',
+    'what_it_includes' => 'What it can include',
+    'why_it_matters' => 'Why it matters',
 ];

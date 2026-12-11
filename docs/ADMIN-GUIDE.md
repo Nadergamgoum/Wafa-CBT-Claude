@@ -63,9 +63,24 @@ dates, duration, delivery mode, location, online link (kept private), registrati
 external registration URL (optional — otherwise the built-in form is used), certificate, audience,
 outcomes, requirements, agenda, FAQ and SEO. Registrations arrive in **Leads**.
 
+## Employee Wellbeing and the coaching hub
+
+**Content → Pages → Employee Wellbeing** (`/employee-wellbeing`) and **Business & Executive Coaching**
+(`/business-executive-coaching`) are ordinary CMS pages built from sections.
+
+- The five wellbeing services live in one **Service areas** section. Each area has its own
+  English/Arabic title, summary, “What it can include” list, “Why it matters” text, optional
+  important note, image (or built-in illustration), optional photo gallery, button text and link,
+  and an **anchor** for direct links (e.g. `/employee-wellbeing#stress-management`). Drag to
+  reorder; switch off *Show on the website* to hide one area; *Add item* creates a new area.
+- The Wellbeing Days photos are picked from the media library — the same images used by the
+  corporate engagement, not copies. Replacing or removing them there does not affect the event.
+- **Settings → Shown under** places a page under a service category in the breadcrumb.
+
 ## Corporate engagements
 
-**Training → Corporate engagements** — title, summary, description, highlights, featured image,
+**Training → Corporate events & engagements** — one entry per real event (e.g. future Kazyon or
+Alfar events once their photos and approvals are available): event name, summary, description, highlights, featured image,
 **photo gallery** (add, reorder, caption each photo; alt text is set per image in the media
 library), event date (leave empty if not confirmed), client name with an **“approved to be named”**
 switch (the name is only shown when it is on), call-to-action text and link, featured, published
@@ -87,7 +102,11 @@ featured flag and SEO. Reading time, related articles, breadcrumbs and Article s
 
 ## Menus & footer
 
-**Site → Menus & footer links** — the header menu (service categories open mega-menus; any other
+**Site → Menus & footer links** — the header menu. *Learning, Growth & Wellbeing* is a service
+category whose **Dropdown links** (Training, Business & Executive Coaching, Employee Wellbeing — each
+with label, short description and icon in both languages) replace the automatic list of services in
+its mega menu, mobile menu and footer column; remove all dropdown links to go back to the automatic
+list. Service categories open mega-menus; any other
 item can have **dropdown links**, shown as an accordion on mobile), extra links for the mobile
 menu, footer company links and footer legal links. Reorder, hide or add items; labels in both
 languages. The footer description, copyright, service columns and an optional call-to-action strip

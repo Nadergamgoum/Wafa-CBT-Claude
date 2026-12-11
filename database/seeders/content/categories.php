@@ -1,5 +1,7 @@
 <?php
 
+$learning = require __DIR__.'/category-learning.php';
+
 return [
     [
         'key' => 'insurance', 'slug' => 'insurance', 'sort' => 1,
@@ -69,24 +71,16 @@ return [
     ],
     [
         'key' => 'learning', 'slug' => 'learning-leadership', 'sort' => 3,
-        'title' => tx('Learning & Leadership', 'التعلّم والقيادة'),
-        'summary' => tx(
-            'Training programs, business coaching and executive coaching that develop the skills and leadership your organization relies on.',
-            'برامج تدريبية وكوتشينغ أعمال وكوتشينغ تنفيذي تطوّر المهارات والقيادة التي تعتمد عليها مؤسستك.'
-        ),
-        'hero' => [
-            'eyebrow' => tx('Learning & Leadership', 'التعلّم والقيادة'),
-            'title' => tx('Develop the people who *drive your results*', 'طوّر الأفراد الذين *يصنعون نتائجك*'),
-            'lead' => tx('Training that develops skills that drive growth, business coaching for owners and managers, and one-to-one executive coaching for senior leaders.', 'تدريب يطوّر المهارات التي تدفع النمو، وكوتشينغ أعمال لأصحاب الأعمال والمديرين، وكوتشينغ تنفيذي فردي للقادة.'),
-        ],
-        'seo' => SEO(
-            tx('Learning & Leadership: Training, Business & Executive Coaching', 'التعلّم والقيادة: التدريب وكوتشينغ الأعمال والكوتشينغ التنفيذي'),
-            tx('Corporate training programs, business coaching and executive coaching to develop skills and leadership across your organization with WAFA.', 'برامج تدريب مؤسسي وكوتشينغ أعمال وكوتشينغ تنفيذي لتطوير المهارات والقيادة في مؤسستك مع WAFA.'),
-        ),
+        'title' => $learning['title'],
+        'nav_title' => $learning['nav_title'],
+        'summary' => $learning['summary'],
+        'hero' => $learning['hero'],
+        'seo' => $learning['seo'],
         'sections' => [
+            $learning['destinations'],
             B('programs', ['background' => 'mist', 'eyebrow' => tx('Training programs', 'البرامج التدريبية'), 'title' => tx('Selected *programs*', 'برامج *مختارة*'), 'limit' => 6]),
-            B('faq', ['source' => 'auto', 'background' => 'white', 'eyebrow' => tx('FAQ', 'الأسئلة الشائعة'), 'title' => tx('Learning & leadership questions', 'أسئلة حول التعلّم والقيادة')]),
-            B('cta_band', ['layout' => 'soft', 'eyebrow' => tx('Learning & leadership', 'التعلّم والقيادة'), 'title' => tx('Let’s plan your next *development step*', 'لنخطط معًا *خطوتك التطويرية* القادمة'), 'cta_label' => tx('Talk to our team', 'تحدّث إلى فريقنا'), 'cta_link' => '/contact#contact-form']),
+            B('faq', ['source' => 'auto', 'background' => 'white', 'eyebrow' => tx('FAQ', 'الأسئلة الشائعة'), 'title' => tx('Learning, growth & wellbeing questions', 'أسئلة حول التعلم والنمو والرفاه')]),
+            B('cta_band', ['layout' => 'soft', 'eyebrow' => tx('Learning, growth & wellbeing', 'التعلم والنمو والرفاه'), 'title' => tx('Let’s plan your next *development step*', 'لنخطط معًا *خطوتك التطويرية* القادمة'), 'cta_label' => tx('Talk to our team', 'تحدّث إلى فريقنا'), 'cta_link' => '/contact#contact-form']),
         ],
     ],
 ];

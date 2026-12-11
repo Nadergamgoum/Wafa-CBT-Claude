@@ -59,8 +59,7 @@ class MenuResource extends Resource
                     ]),
                     Tr::text('label', 'Label', required: true, max: 60),
                     Repeater::make('children')->label('Dropdown links (optional)')
-                        ->helperText('Header items that are not service categories can open a small dropdown with these links (an accordion on mobile).')
-                        ->visible(fn (Get $get) => $get('type') !== 'category')
+                        ->helperText('For a service category, these links replace the automatic list of services in its mega menu, mobile menu and footer column. For other items they open a small dropdown (an accordion on mobile). Leave empty for the default behaviour.')
                         ->schema([
                             Grid::make(3)->schema([
                                 Select::make('type')->options(['route' => 'Site page', 'url' => 'Custom link'])->required()->native(false)->live()->default('url'),
@@ -71,6 +70,8 @@ class MenuResource extends Resource
                                 Toggle::make('enabled')->label('Visible')->default(true)->inline(false),
                             ]),
                             Tr::text('label', 'Label', required: true, max: 60),
+                            Tr::text('description', 'Short description (mega menu)', max: 120),
+                            \App\Filament\Support\BlockBuilder::iconSelect('icon', 'Icon'),
                         ])
                         ->collapsible()->collapsed()->reorderableWithButtons()
                         ->itemLabel(fn (array $state) => $state['label']['en'] ?? null)

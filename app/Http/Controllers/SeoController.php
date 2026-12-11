@@ -69,7 +69,7 @@ class SeoController extends Controller
 
     public function robots()
     {
-        $allow = (bool) setting('seo.allow_indexing', true) && ! config('app.force_noindex');
+        $allow = \App\Support\Seo::indexingAllowed();
         $lines = ['User-agent: *'];
         if ($allow) {
             $lines[] = 'Disallow: /admin';

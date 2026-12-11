@@ -31,9 +31,9 @@ class EngagementResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Training';
 
-    protected static ?string $navigationLabel = 'Corporate engagements';
+    protected static ?string $navigationLabel = 'Corporate events & engagements';
 
-    protected static ?string $modelLabel = 'corporate engagement';
+    protected static ?string $modelLabel = 'corporate event';
 
     protected static ?int $navigationSort = 3;
 
@@ -42,7 +42,9 @@ class EngagementResource extends Resource
         return $schema->components([
             Tabs::make('engagement')->columnSpanFull()->persistTabInQueryString()->tabs([
                 Tab::make('Content')->schema([
-                    Tr::text('title', 'Title', required: true),
+                    \Filament\Forms\Components\Placeholder::make('guidance')->hiddenLabel()->columnSpanFull()
+                        ->content('Add one entry per real event, using genuine photos only. Keep it unpublished until the text, photos and any client name are approved. Photos can also be reused elsewhere (e.g. Employee Wellbeing → Wellbeing Days & Corporate Events) by picking them from the media library.'),
+                    Tr::text('title', 'Event name', required: true),
                     Tr::textarea('summary', 'Summary'),
                     Tr::rich('body', 'Description'),
                     Tr::lines('highlights', 'Highlights (one per line)'),

@@ -92,3 +92,41 @@ uploaded — see `IMAGE-BRIEF.md`. The engagement photos are deliberately not us
 
 Demo URLs are answered with **410 Gone** rather than being sent to the homepage, so search engines
 drop them cleanly. A trailing `*` matches a path and everything below it (whole segments only).
+
+
+## December 2026 revisions
+
+- **Navigation:** “Learning & Leadership” is now **Learning, Growth & Wellbeing**
+  (التعلم والنمو والرفاه الوظيفي) with exactly three destinations: Training · Business & Executive
+  Coaching · Employee Wellbeing. The category URL `/learning-leadership` and the existing coaching
+  URLs are unchanged; the original site's `/coaching` now redirects to the new coaching hub.
+- **Employee Wellbeing** (`/employee-wellbeing`): the five client-approved service titles with
+  professional supporting copy within WAFA's verified Wellness & Awareness scope. No outcomes,
+  statistics, qualifications or named programmes are claimed; mental-health sessions are stated to be
+  educational only (not diagnosis, treatment or therapy). Arabic is a professional translation.
+- **Al Raya photos:** five of the six genuine corporate-engagement photos (already in the media
+  library) are reused under *Wellbeing Days & Corporate Events* — one as the area image and four in
+  its gallery. They are the same media records (no copies); the Corporate Engagements gallery is
+  unchanged; no client name is shown (the engagement's “client approved to be named” switch is off).
+  No Kazyon or Alfar entries were created.
+- **Homepage eyebrow:** “Consulting, Brokerage, & Training” / “الاستشارات والوساطة التأمينية والتدريب”
+  (stored exactly as approved; the design displays eyebrows in capital letters). Corporate Medical
+  Insurance remains the flagship throughout the site.
+
+## Audit: “Legal Support” template text
+
+Searched the codebase, every seeder and content file (EN and AR), a freshly seeded database, the
+published pages and sitemap of stage2, and the live WordPress site, for: Legal Support, areas of
+law, lawyer(s), law firm, legal specialists, legal cases, legal consultation, “We Are a Team of
+Highly Professional Specialists”, “Each of us practices in certain areas of law” and “PRODUCTIVITY
+REDEFINED” (plus Arabic equivalents such as محامٍ / استشارات قانونية / دعم قانوني).
+
+- **Claude build (code, seeders, database, stage2): not present** — nothing to remove. A test now
+  fails the build if any of these phrases ever appears in seeded content.
+- **Original WordPress site (live wafa-cbt.com): present** on the homepage — the Woodmart theme's
+  “PRODUCTIVITY REDEFINED / We Are a Team of Highly Professional Specialists / Each of us practices
+  in certain areas of law…” block, with demo images named `lawyer-services.jpg`,
+  `lawyer-specialists.jpg` and `w-lawyer-checked.svg`. It disappears when the live site is replaced
+  by this build; the WordPress database is not carried over, so it cannot reappear.
+- Legitimate references (labour-law and social-insurance compliance in HR consulting, insurance
+  terms, the legal/privacy pages) were kept.

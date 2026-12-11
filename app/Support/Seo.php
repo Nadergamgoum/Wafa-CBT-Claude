@@ -111,9 +111,29 @@ class Seo
         return str_replace(['%title%', '%site%'], [$this->title, $site], $pattern);
     }
 
+    /**
+     * Whether search engines may index this site. Off when disabled in Settings, when SEO_FORCE_NOINDEX=true,
+     * and — as a safety net — always on staging hosts (stage., stage2., staging., dev., test.).
+     */
+    public static function indexingAllowed(): bool
+    {
+        if (config('app.force_noindex') || static::isStagingHost()) {
+            return false;
+        }
+
+        return (bool) setting('seo.allow_indexing', true);
+    }
+
+    public static function isStagingHost(?string $host = null): bool
+    {
+        $host ??= (app()->bound('request') ? request()->getHost() : null) ?: (string) parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        return (bool) preg_match('/^(stage\d*|staging\d*|dev|test|preview)\./i', (string) $host);
+    }
+
     public function robots(): string
     {
-        $global = (bool) setting('seo.allow_indexing', true) && ! config('app.force_noindex');
+        $global = static::indexingAllowed();
         $index = $this->index && $global;
 
         return ($index ? 'index' : 'noindex').','.($this->follow ? 'follow' : 'nofollow').($index ? ',max-image-preview:large' : '');

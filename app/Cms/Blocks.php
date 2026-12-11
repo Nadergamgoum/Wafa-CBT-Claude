@@ -14,6 +14,7 @@ namespace App\Cms;
  *   link   URL or site path               select [options]
  *   toggle boolean                        number integer
  *   items  repeater [subfields]           services  service picker (multiple)
+ *   slug   plain identifier (anchors)
  */
 class Blocks
 {
@@ -110,6 +111,15 @@ class Blocks
             ] + $cta],
             'engagements' => ['Corporate engagements (latest)', 'any', $head + ['limit' => 'number'] + $cta],
             'reporting' => ['Reporting / dashboard showcase', 'any', $head + ['panel_title' => 't'] + ['items' => ['items', ['icon' => 'icon', 'title' => 't', 'text' => 'ta', 'points' => 'lines']]]],
+            'service_areas' => ['Service areas (index + detailed areas, e.g. Employee Wellbeing)', 'any', $head + ['index_title' => 't'] + [
+                'items' => ['items', [
+                    'enabled' => 'toggle', 'anchor' => 'slug', 'icon' => 'icon', 'title' => 't', 'summary' => 'ta',
+                    'points_title' => 't', 'points' => 'lines', 'value_title' => 't', 'value' => 'ta', 'note' => 'ta',
+                    'image' => 'media', 'art' => 'art',
+                    'photos' => ['items', ['image' => 'media', 'caption' => 't']],
+                    'cta_label' => 't', 'cta_link' => 'link',
+                ]],
+            ]],
             'testimonials' => ['Testimonials (published only)', 'any', $head],
             'team' => ['Team members (published only)', 'any', $head],
             'rich_text' => ['Rich text', 'any', ['eyebrow' => 't', 'title' => 't', 'body' => 'rich', 'narrow' => 'toggle']],

@@ -22,7 +22,7 @@
                 @endforeach
             </ul>
         @else
-            <div class="rail {{ $layout === 'grid' ? 'rail--grid' : '' }}" data-rail style="--cols: {{ $count >= 4 && $count % 3 !== 0 ? 4 : 3 }}; --rail-item: min(82%, 340px)">
+            <div class="rail {{ $layout === 'grid' ? 'rail--grid' : '' }}" data-rail style="--cols: {{ $count <= 2 ? 2 : ($count >= 4 && $count % 3 !== 0 ? 4 : 3) }}; --rail-item: min(82%, 340px)">
                 <ul class="rail__track" data-rail-track tabindex="0" aria-label="{{ plain_title(t($b['title'] ?? null)) }}">
                     @foreach ($items as $it)
                         @php $img = media_find($it['image'] ?? null); $lk = $it['link'] ?? null; @endphp
