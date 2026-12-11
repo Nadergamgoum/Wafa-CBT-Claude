@@ -18,9 +18,9 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -212,8 +212,8 @@ class SiteSettings extends Page
                         Tr::text('footer.cta_label', 'Call-to-action button text'),
                         TextInput::make('footer.cta_link')->label('Call-to-action link')->maxLength(500)->placeholder('/contact#contact-form'),
                     ]),
-                    TextInput::make('forms.notify_email')->label('Send form notifications to')->email()->maxLength(190)
-                        ->helperText('Defaults to the contact email. Requires SMTP settings in .env.'),
+                    Callout::make('Form notification emails')->info()
+                        ->description('The notification recipient, SMTP server and sender are managed under Site → Email & SMTP.'),
                     Tr::textarea('forms.success_message', 'Form success message'),
                 ]),
                 Tab::make('Site behaviour')->icon('heroicon-o-adjustments-horizontal')->schema([

@@ -6,8 +6,8 @@ use App\Mail\NewLeadMail;
 use App\Models\Lead;
 use App\Models\Service;
 use App\Support\Analytics;
-use App\Support\Contact;
 use App\Support\Locales;
+use App\Support\MailSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
@@ -71,12 +71,13 @@ class ContactController extends Controller
             'training' => 'training_registration', 'medical' => 'medical_inquiry', default => 'contact_submit',
         }, (string) parse_url((string) $lead->page_url, PHP_URL_PATH) ?: '/', $locale, $request);
 
-        $to = setting('forms.notify_email') ?: Contact::email();
-        if ($to && filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        // The enquiry is already saved above; email is a best-effort notification.
+        $to = MailSettings::notificationsEnabled() ? MailSettings::recipient() : null;
+        if ($to) {
             try {
                 Mail::to($to)->send(new NewLeadMail($lead));
             } catch (\Throwable $e) {
-                Log::warning('Lead notification email failed: '.$e->getMessage());
+                Log::warning('Lead notification email failed ('.class_basename($e).'): '.MailSettings::sanitize($e->getMessage()));
             }
         }
 

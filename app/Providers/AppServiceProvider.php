@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Engagement;
 use App\Models\Faq;
 use App\Models\Media;
 use App\Models\Menu;
@@ -16,6 +17,7 @@ use App\Models\TeamMember;
 use App\Models\Testimonial;
 use App\Models\TrainingProgram;
 use App\Support\Content;
+use App\Support\MailSettings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -31,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
             $this->app->usePublicPath($path);
         }
         $this->ensureAppKeyForInstaller();
+
+        // SMTP settings saved in the admin panel override .env, applied lazily
+        // the first time the mailer is used (no database query otherwise).
+        $this->app->afterResolving('mail.manager', fn () => MailSettings::apply());
 
         // Before the database exists, the installer must not depend on database sessions.
         if (preg_match('#^/install(\?|$)#', (string) ($_SERVER['REQUEST_URI'] ?? '')) && config('app.install_token')) {
@@ -78,7 +84,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Any content change invalidates the public read cache.
         foreach ([Page::class, Service::class, ServiceCategory::class, Faq::class, Post::class, PostCategory::class,
-            TrainingProgram::class, ProgramCategory::class, TeamMember::class, Testimonial::class, Media::class, Menu::class, Setting::class, \App\Models\Engagement::class] as $model) {
+            TrainingProgram::class, ProgramCategory::class, TeamMember::class, Testimonial::class, Media::class, Menu::class, Setting::class, Engagement::class] as $model) {
             $model::saved(fn () => Content::bust());
             $model::deleted(fn () => Content::bust());
         }
