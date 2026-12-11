@@ -104,6 +104,18 @@ class AdminTest extends TestCase
         $this->assertEquals($this->normalize($before), $this->normalize($program->fresh()->only(['title', 'outcomes', 'agenda'])));
     }
 
+    public function test_saving_the_header_menu_preserves_dropdown_links(): void
+    {
+        $this->actingAs($this->admin);
+        $menu = \App\Models\Menu::query()->where('location', 'header')->first();
+        $before = $menu->items;
+        Livewire::test(\App\Filament\Resources\Menus\Pages\EditMenu::class, ['record' => $menu->getKey()])->call('save')->assertHasNoErrors();
+        $after = $menu->fresh()->items;
+        $this->assertEquals($this->normalize($before), $this->normalize($after));
+        $learning = collect($after)->firstWhere('target', 'learning');
+        $this->assertSame(['Training', 'Business & Executive Coaching', 'Employee Wellbeing'], array_map(fn ($c) => $c['label']['en'], array_values($learning['children'])));
+    }
+
     public function test_settings_page_saves_contact_details(): void
     {
         $this->actingAs($this->admin);
