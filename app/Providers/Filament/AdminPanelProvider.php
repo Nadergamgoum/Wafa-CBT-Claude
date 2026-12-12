@@ -33,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->brandName('WAFA CMS')
-            ->brandLogo(asset('images/brand/wafa-logo.png'))
+            ->brandLogo(asset('images/brand/wafa-logo.svg'))
             ->brandLogoHeight('2.1rem')
             ->favicon(asset('images/brand/favicon-32.png'))
             ->login(Login::class)

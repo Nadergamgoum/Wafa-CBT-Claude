@@ -22,7 +22,7 @@ class Schema
         if ($legal = t(setting('general.legal_name'))) {
             $node['legalName'] = $legal;
         }
-        if ($logo = Brand::logoUrl()) {
+        if ($logo = Brand::logoPngUrl()) {
             $node['logo'] = $logo;
             $node['image'] = $logo;
         }

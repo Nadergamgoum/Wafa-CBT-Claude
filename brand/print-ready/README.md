@@ -1,5 +1,7 @@
 # WAFA logo — print-ready package
 
+> **Superseded on the website (Dec 2026):** the client approved a new official logo — see `brand/official-2026-12/`.
+
 The approved WAFA logo, unchanged in design: monogram, WAFA wordmark, teal dot and the tagline
 exactly as it appears in the official artwork (“WE ADVICE FOR ACHIEVEMENT”).
 

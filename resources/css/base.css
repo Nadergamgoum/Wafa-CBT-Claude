@@ -55,7 +55,7 @@ em.hl, .hl { font-style: italic; color: var(--svc); }
   margin-bottom: 1rem;
 }
 .eyebrow::before { content: ''; inline-size: 28px; block-size: 2px; background: currentColor; border-radius: 2px; }
-[dir='rtl'] .eyebrow { letter-spacing: 0; font-size: 0.95rem; }
+[dir='rtl'] .eyebrow { letter-spacing: 0; font-size: 0.9rem; }
 .on-dark .eyebrow, .eyebrow--light { color: var(--c-accent); }
 
 :focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; border-radius: 4px; }

@@ -17,7 +17,7 @@
 <body class="no-quickbar">
     <main class="errpage">
         <div class="errpage__card">
-            <a class="brand" href="{{ $home }}"><img src="{{ asset('images/brand/wafa-logo.png') }}" alt="WAFA" width="210" height="44"></a>
+            <a class="brand" href="{{ $home }}"><img src="{{ asset('images/brand/wafa-logo.svg') }}" alt="WAFA" width="210" height="40"></a>
             <p class="errpage__code">@yield('code')</p>
             <h1 class="h2">@yield('title')</h1>
             <p class="lead">@yield('message')</p>

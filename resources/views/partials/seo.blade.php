@@ -2,7 +2,7 @@
     $locale = app()->getLocale();
     $full = $seo->fullTitle();
     $desc = \Illuminate\Support\Str::limit(strip_tags($seo->description ?: t(setting('seo.default_description'))), 300, '…');
-    $ogImage = $seo->ogImage ?: (\App\Support\Brand::media('og_image')?->url(1200));
+    $ogImage = $seo->ogImage ?: \App\Support\Brand::ogImageUrl();
     $siteName = t(setting('general.site_name')) ?: 'WAFA';
 @endphp
 <title>{{ $full }}</title>
