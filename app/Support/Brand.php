@@ -7,7 +7,7 @@ use App\Models\Media;
 class Brand
 {
     /** Bumped when the built-in logo/icon files change, so browsers drop year-long cached copies. */
-    public const ASSET_VERSION = '2026-12-12';
+    public const ASSET_VERSION = '2026-12-13';
 
     protected static array $cache = [];
 

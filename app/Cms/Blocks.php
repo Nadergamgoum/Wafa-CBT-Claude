@@ -18,7 +18,7 @@ namespace App\Cms;
  */
 class Blocks
 {
-    public const BACKGROUNDS = ['white' => 'White', 'ivory' => 'Warm ivory', 'mist' => 'Soft mist', 'soft' => 'Service tint', 'dark' => 'Dark'];
+    public const BACKGROUNDS = ['white' => 'White', 'ivory' => 'Soft neutral', 'mist' => 'Soft mist', 'soft' => 'Service tint', 'dark' => 'Dark'];
 
     public static function all(): array
     {
@@ -33,9 +33,13 @@ class Blocks
                 'chips' => ['items', ['icon' => 'icon', 'label' => 't', 'text' => 't']],
                 'note' => 't',
             ]],
+            'service_categories' => ['Service categories overview (homepage, flagship first)', 'home', $head + [
+                'featured_badge' => 't', 'featured_title' => 't', 'featured_text' => 'ta',
+                'featured_link_label' => 't', 'featured_link' => 'link', 'explore_label' => 't',
+            ]],
             'medical_spotlight' => ['Medical insurance spotlight (flagship)', 'home', $head + [
                 'body' => 'ta',
-            ] + $iconItems + ['image' => 'media', 'card_title' => 't', 'card_text' => 'ta'] + $cta + $cta2],
+            ] + $iconItems + ['image' => 'media', 'card_title' => 't', 'card_text' => 'ta'] + $cta + $cta2 + ['link_label' => 't', 'link' => 'link']],
             'challenges' => ['Challenges', 'any', $head + [
                 'layout' => ['select', ['numbered' => 'Numbered editorial list', 'grid' => 'Icon grid', 'statements' => 'Statement rows', 'tiles' => 'Risk tiles']],
             ] + $iconItems],
@@ -69,7 +73,7 @@ class Blocks
             ]],
             'approach' => ['Approach (split with checklist)', 'service', $head + ['body' => 'ta', 'image' => 'media'] + ['items' => ['items', ['title' => 't', 'text' => 'ta']]]],
             'model' => ['Management model (quadrant diagram)', 'service', $head + ['center_label' => 't'] + ['items' => ['items', ['icon' => 'icon', 'title' => 't', 'text' => 'ta', 'points' => 'lines']]]],
-            'experience' => ['Tabs (tabbed panels, e.g. employee moments)', 'any', $head + ['items' => ['items', ['icon' => 'icon', 'title' => 't', 'text' => 'ta', 'points' => 'lines']]]],
+            'experience' => ['Tabs (tabbed panels, e.g. employee moments)', 'any', $head + ['items' => ['items', ['icon' => 'icon', 'title' => 't', 'text' => 'ta', 'points' => 'lines', 'link_label' => 't', 'link' => 'link']]]],
             'statement' => ['Statement (large quote + points)', 'service', ['eyebrow' => 't', 'title' => 't', 'statement' => 'ta', 'image' => 'media'] + $iconItems],
             'audience' => ['Who it is for', 'service', $head + $iconItems],
             'coverage' => ['Protection / coverage areas', 'service', $head + [

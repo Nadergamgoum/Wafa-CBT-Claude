@@ -152,6 +152,7 @@ if (! function_exists('art')) {
     {
         $name = preg_replace('/[^a-z0-9_-]/', '', (string) $name) ?: $default;
 
-        return asset('images/art/'.$name.'.svg');
+        // Versioned so browsers refresh their cached copy when the illustrations are regenerated.
+        return asset('images/art/'.$name.'.svg').'?v='.\App\Support\Brand::ASSET_VERSION;
     }
 }

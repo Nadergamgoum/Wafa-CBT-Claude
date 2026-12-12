@@ -13,33 +13,38 @@
             </div>
         </div>
         <div class="mspot__grid">
-            <figure class="mspot__media">
-                <div class="frame frame--4x5 frame--m-16x9">
-                    @include('components.media', ['media' => $img, 'fallback' => art($b['art'] ?? 'medical'), 'sizes' => '(min-width: 1024px) 40vw, 100vw'])
+            <figure class="mspot__media hide-mobile">
+                <div class="frame frame--4x5">
+                    @include('components.media', ['media' => $img, 'fallback' => art($b['art'] ?? 'medical'), 'sizes' => '(min-width: 1024px) 34vw, 0px'])
                 </div>
                 @if ($ct = t($b['card_title'] ?? null))
                     <figcaption class="mspot__card">
-                        <span class="icon-tile">{!! icon('heart-pulse') !!}</span>
+                        <span class="icon-tile">{!! icon('headset') !!}</span>
                         <span><strong>{{ $ct }}</strong>@if($cx = t($b['card_text'] ?? null))<span>{{ $cx }}</span>@endif</span>
                     </figcaption>
                 @endif
             </figure>
-            <div data-more>
-                <ul class="mspot__roles">
-                    @foreach ($items as $ii => $it)
-                        <li @if($ii >= 4) data-more-extra @endif>
-                            <span class="icon-tile">{!! icon($it['icon'] ?? 'check') !!}</span>
-                            <div>
-                                <h3 class="h4">{{ t($it['title'] ?? null) }}</h3>
-                                <p>{{ t($it['text'] ?? null) }}</p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-                @if (count($items) > 4)
-                    <button type="button" class="more-btn" data-more-btn data-more="{{ __('site.show_more') }}" data-less="{{ __('site.show_less') }}" hidden><span>{{ __('site.show_more') }}</span>{!! icon('chevron-down') !!}</button>
-                @endif
-                <div class="mspot__cta">@include('partials.cta', ['b' => $b, 'light' => true])</div>
+            <div class="mspot__body">
+                <div class="rail mspot__rail" data-rail>
+                    <ul class="rail__track mspot__roles" data-rail-track tabindex="0" aria-label="{{ plain_title(t($b['title'] ?? null)) }}">
+                        @foreach ($items as $it)
+                            <li class="mspot__role">
+                                <span class="icon-tile">{!! icon($it['icon'] ?? 'check') !!}</span>
+                                <div>
+                                    <h3 class="h4">{{ t($it['title'] ?? null) }}</h3>
+                                    <p>{{ t($it['text'] ?? null) }}</p>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <div class="hide-desktop">@include('partials.rail-controls')</div>
+                </div>
+                <div class="mspot__cta">
+                    @include('partials.cta', ['b' => $b, 'light' => true])
+                    @if (($ll = t($b['link_label'] ?? null)) && ($b['link'] ?? null))
+                        <a class="link-arrow mspot__link" href="{{ link_url($b['link']) }}">{{ $ll }} {!! icon('arrow-right', 'icon flip-rtl') !!}</a>
+                    @endif
+                </div>
             </div>
         </div>
     </div>

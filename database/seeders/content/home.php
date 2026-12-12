@@ -1,5 +1,15 @@
 <?php
 
+if (! function_exists('hidden_section')) {
+    /** A homepage section kept in the CMS but not shown on the website. */
+    function hidden_section(array $section): array
+    {
+        $section['data']['visible'] = false;
+
+        return $section;
+    }
+}
+
 return [
     'title' => tx('Home', 'الرئيسية'),
     'seo' => SEO(
@@ -8,27 +18,46 @@ return [
         tx('corporate medical insurance', 'التأمين الطبي للشركات'),
         tx('employee health benefits, insurance brokerage, HR consulting, corporate training', 'مزايا الموظفين الصحية, الوساطة التأمينية, استشارات الموارد البشرية, التدريب المؤسسي'),
     ),
+    // Homepage order (Dec 2026 UX refinement): concise hero → three service categories (medical first)
+    // → corporate medical insurance flagship → why WAFA → how we work → other services (tabs)
+    // → insights → FAQ → contact. Earlier sections are kept below, hidden, so they can be re-enabled
+    // from the CMS. No client names, logos or event photographs are used on the homepage.
     'sections' => [
         B('hero_home', [
             'eyebrow' => tx('Consulting, Brokerage, & Training', 'الاستشارات والوساطة التأمينية والتدريب'),
             'title' => tx("Protecting People.\n*Strengthening Businesses.*", "نحمي الأفراد.\n*ونمكّن المؤسسات.*"),
             'lead' => tx(
-                'Integrated medical insurance, employee benefits and people solutions designed around your organization.',
-                'حلول متكاملة في التأمين الطبي ومزايا الموظفين والموارد البشرية، مصمّمة حول احتياجات مؤسستك.'
+                'Corporate medical insurance is at the core of what we do — supported by insurance brokerage, HR consulting, training and coaching for your people.',
+                'التأمين الطبي للشركات في صميم عملنا، تدعمه خدمات الوساطة التأمينية واستشارات الموارد البشرية والتدريب والكوتشينغ لموظفيك.'
             ),
-            'cta_label' => tx('Talk to Our Experts', 'تحدّث إلى خبرائنا'),
-            'cta_link' => '/contact#contact-form',
-            'cta2_label' => tx('Explore Our Solutions', 'اكتشف حلولنا'),
-            'cta2_link' => '#medical_spotlight-1',
+            'cta_label' => tx('Request a medical insurance consultation', 'اطلب استشارة في التأمين الطبي'),
+            'cta_link' => '/contact?service=medical#contact-form',
+            'cta2_label' => tx('Explore our solutions', 'اكتشف حلولنا'),
+            'cta2_link' => '#solutions',
             'art' => 'home-hero',
             'chips' => [
                 ['icon' => 'heart-pulse', 'label' => tx('Corporate medical insurance', 'التأمين الطبي للشركات'), 'text' => tx('Structured, placed and managed', 'هيكلة وترتيب وإدارة')],
                 ['icon' => 'shield-check', 'label' => tx('Life, auto & property', 'الحياة والمركبات والممتلكات'), 'text' => tx('Protection for people and assets', 'حماية للأفراد والأصول')],
                 ['icon' => 'users', 'label' => tx('HR, training & coaching', 'الموارد البشرية والتدريب والكوتشينغ'), 'text' => tx('Stronger people and organizations', 'أفراد ومؤسسات أقوى')],
             ],
-            'note' => tx('One partner for employee health benefits and people development.', 'شريك واحد لمزايا الموظفين الصحية وتطوير الأفراد.'),
+        ]),
+        B('service_categories', [
+            'anchor' => 'solutions',
+            'background' => 'white',
+            'eyebrow' => tx('Our solutions', 'حلولنا'),
+            'title' => tx('Three areas of expertise. *One partner.*', 'ثلاثة مجالات خبرة. *وشريك واحد.*'),
+            'lead' => tx('Start with corporate medical insurance, or with the area your organization needs most.', 'ابدأ بالتأمين الطبي للشركات، أو بالمجال الذي تحتاجه مؤسستك أكثر من غيره.'),
+            'featured_badge' => tx('Our flagship service', 'خدمتنا الرئيسية'),
+            'featured_title' => tx('Corporate Medical Insurance', 'التأمين الطبي للشركات'),
+            'featured_text' => tx(
+                'Program design, insurer comparison, claims, pre-approvals, reporting and renewals — managed with your HR team by one specialized team.',
+                'تصميم البرنامج ومقارنة شركات التأمين والمطالبات والموافقات المسبقة والتقارير والتجديدات، يديرها فريق متخصص بالتنسيق مع فريق الموارد البشرية لديك.'
+            ),
+            'featured_link_label' => tx('Explore medical insurance', 'اكتشف التأمين الطبي'),
+            'featured_link' => '/insurance/medical-insurance',
         ]),
         B('medical_spotlight', [
+            'anchor' => 'medical-insurance',
             'art' => 'medical-detail',
             'eyebrow' => tx('Corporate Medical Insurance', 'التأمين الطبي للشركات'),
             'title' => tx("Better Coverage.\nBetter Care.\n*Better Employee Experience.*", "تغطية أفضل.\nرعاية أفضل.\n*وتجربة أفضل للموظفين.*"),
@@ -43,20 +72,128 @@ return [
             'card_title' => tx('Medical insurance management', 'إدارة التأمين الطبي'),
             'card_text' => tx('A dedicated Account Manager for day-to-day coordination and performance review.', 'مدير حساب مخصّص للتنسيق اليومي ومراجعة الأداء.'),
             'items' => [
-                I('scan-search', tx('Program design', 'تصميم البرنامج'), tx('Medical programs designed and tailored to each workforce.', 'برامج طبية مصمّمة ومفصّلة وفق كل قوة عاملة.')),
-                I('scale', tx('Negotiation & comparison', 'التفاوض والمقارنة'), tx('Negotiation and comparison with multiple insurance providers.', 'التفاوض والمقارنة مع عدة شركات تأمين.')),
-                I('refresh-cw', tx('Implementation & renewal', 'التنفيذ والتجديد'), tx('Policy implementation and renewal management.', 'تنفيذ الوثيقة وإدارة تجديدها.')),
-                I('file-check', tx('Claims & pre-approvals', 'المطالبات والموافقات المسبقة'), tx('Administration of claims and pre-approvals, coordinated with insurers and TPAs.', 'إدارة المطالبات والموافقات المسبقة بالتنسيق مع شركات التأمين وشركات إدارة النفقات الطبية.')),
+                I('scan-search', tx('Program design', 'تصميم البرنامج'), tx('Medical programs designed around your workforce, priorities and budget.', 'برامج طبية مصمّمة وفق قوتك العاملة وأولوياتك وميزانيتك.')),
+                I('scale', tx('Insurer comparison & negotiation', 'مقارنة شركات التأمين والتفاوض معها'), tx('Like-for-like comparison and negotiation with multiple insurance providers.', 'مقارنة متكافئة للعروض وتفاوض مع عدة شركات تأمين.')),
+                I('file-check', tx('Claims administration', 'إدارة المطالبات'), tx('Claims administered and followed up with insurers and TPAs.', 'إدارة المطالبات ومتابعتها مع شركات التأمين وشركات إدارة النفقات الطبية.')),
+                I('clipboard-check', tx('Pre-approvals', 'الموافقات المسبقة'), tx('Pre-approval requests coordinated with insurers and TPAs on your employees’ behalf.', 'تنسيق طلبات الموافقات المسبقة مع شركات التأمين وشركات إدارة النفقات الطبية نيابةً عن موظفيك.')),
+                I('users-round', tx('HR coordination', 'التنسيق مع الموارد البشرية'), tx('Additions, deletions and day-to-day questions handled together with your HR team.', 'متابعة الإضافات والحذف والاستفسارات اليومية بالتعاون مع فريق الموارد البشرية.')),
                 I('chart-column', tx('Analytics & reporting', 'التحليلات والتقارير'), tx('Regular analytical and financial reporting on your program.', 'تقارير تحليلية ومالية دورية عن برنامجك.')),
-                I('sun-medium', tx('Wellness & awareness', 'الرفاه والتوعية'), tx('Prevention programs that promote a health-conscious workplace.', 'برامج وقائية تعزّز ثقافة صحية في بيئة العمل.')),
-                I('headset', tx('Account management', 'إدارة الحساب'), tx('Daily support via email, phone or WhatsApp and monthly reviews with your HR team.', 'دعم يومي عبر البريد الإلكتروني أو الهاتف أو واتساب، واجتماعات مراجعة شهرية مع فريق الموارد البشرية.')),
+                I('refresh-cw', tx('Renewal management', 'إدارة التجديد'), tx('Policy implementation and renewals, reviewed and improved each year.', 'تنفيذ الوثيقة وإدارة تجديدها، مع مراجعتها وتحسينها كل عام.')),
+                I('headset', tx('Account management', 'إدارة الحساب'), tx('A dedicated Account Manager: daily support by email, phone or WhatsApp and monthly reviews with HR.', 'مدير حساب مخصّص: دعم يومي عبر البريد الإلكتروني أو الهاتف أو واتساب، واجتماعات مراجعة شهرية مع الموارد البشرية.')),
             ],
-            'cta_label' => tx('Explore medical insurance', 'اكتشف التأمين الطبي'),
-            'cta_link' => '/insurance/medical-insurance',
+            'cta_label' => tx('Request a consultation', 'اطلب استشارة'),
+            'cta_link' => '/contact?service=medical#contact-form',
             'cta2_label' => tx('Request a policy review', 'اطلب مراجعة الوثيقة'),
-            'cta2_link' => '/contact#contact-form',
+            'cta2_link' => '/contact?service=medical#contact-form',
+            'link_label' => tx('Explore corporate medical insurance', 'اكتشف التأمين الطبي للشركات'),
+            'link' => '/insurance/medical-insurance',
         ]),
-        B('challenges', [
+        B('pillars', [
+            'anchor' => 'why-wafa',
+            'layout' => 'numbers',
+            'background' => 'white',
+            'eyebrow' => tx('Why WAFA', 'لماذا WAFA'),
+            'title' => tx('A partner who sees the *whole picture*', 'شريك يرى *الصورة كاملة*'),
+            'items' => [
+                I(null, tx('Expertise', 'الخبرة'), tx('Deep understanding of HR, insurance and business operations.', 'فهم عميق للموارد البشرية والتأمين وعمليات الأعمال.')),
+                I(null, tx('Excellence', 'التميّز'), tx('Trainers and coaches with hands-on experience.', 'مدرّبون وكوتشز يتمتعون بخبرة عملية.')),
+                I(null, tx('Tailored solutions', 'حلول مخصّصة'), tx('Tailored solutions for every industry and organization size.', 'حلول مخصّصة لكل قطاع ولكل حجم مؤسسة.')),
+                I(null, tx('Partnership', 'الشراكة'), tx('Long-term partnerships built on trust and transparency.', 'شراكات طويلة الأمد مبنية على الثقة والشفافية.')),
+            ],
+        ]),
+        B('process', [
+            'anchor' => 'how-we-work',
+            'layout' => 'timeline',
+            'background' => 'ivory',
+            'eyebrow' => tx('How we work', 'كيف نعمل'),
+            'title' => tx('Five steps, *one partnership*', 'خمس خطوات، *وشراكة واحدة*'),
+            'items' => [
+                ['title' => tx('Understand', 'الفهم'), 'text' => tx('We listen first and learn how your organization works.', 'نستمع أولًا ونتعرّف على طريقة عمل مؤسستك.')],
+                ['title' => tx('Assess', 'التقييم'), 'text' => tx('We review what is in place and where the gaps are.', 'نراجع الوضع القائم ونحدد الفجوات.')],
+                ['title' => tx('Design', 'التصميم'), 'text' => tx('We shape solutions around your needs and budget.', 'نصمّم الحلول وفق احتياجاتك وميزانيتك.')],
+                ['title' => tx('Implement', 'التنفيذ'), 'text' => tx('We put the solution in place with your team.', 'نطبّق الحل بالتعاون مع فريقك.')],
+                ['title' => tx('Support & improve', 'الدعم والتحسين'), 'text' => tx('We stay available, review results and refine over time.', 'نبقى متاحين، ونراجع النتائج ونحسّنها بمرور الوقت.')],
+            ],
+        ]),
+        B('experience', [
+            'anchor' => 'services',
+            'background' => 'white',
+            'eyebrow' => tx('Beyond medical insurance', 'ما بعد التأمين الطبي'),
+            'title' => tx('Complete support for your *people and organization*', 'دعم متكامل *لموظفيك ومؤسستك*'),
+            'lead' => tx('Each service can be used on its own or alongside your medical insurance program.', 'يمكن الاستفادة من كل خدمة على حدة أو إلى جانب برنامج التأمين الطبي.'),
+            'items' => [
+                [
+                    'icon' => 'shield-check',
+                    'title' => tx('Life, auto & property insurance', 'التأمين على الحياة والمركبات والممتلكات'),
+                    'text' => tx('Complete your organization’s protection — compared clearly and supported by the same team.', 'أكمل حماية مؤسستك، مع مقارنة واضحة ودعم من الفريق نفسه.'),
+                    'points' => L(['Life Insurance', 'Auto Insurance', 'Property Insurance'], ['التأمين على الحياة', 'تأمين السيارات', 'تأمين الممتلكات']),
+                    'link_label' => tx('Explore insurance solutions', 'اكتشف الحلول التأمينية'),
+                    'link' => '/insurance',
+                ],
+                [
+                    'icon' => 'briefcase',
+                    'title' => tx('HR consulting & organizational development', 'استشارات الموارد البشرية والتطوير المؤسسي'),
+                    'text' => tx('Efficient, compliant and people-focused HR systems, aligned with your business goals.', 'أنظمة موارد بشرية فعّالة وملتزمة بالأنظمة ومتمحورة حول الأفراد، ومتوائمة مع أهداف عملك.'),
+                    'points' => L(
+                        ['Organizational structure & HR policies', 'Performance & reward management', 'Employee engagement & retention plans', 'Compliance with labor law & social insurance'],
+                        ['الهيكل التنظيمي وسياسات الموارد البشرية', 'إدارة الأداء والمكافآت', 'خطط انتماء الموظفين والاحتفاظ بهم', 'الالتزام بقانون العمل والتأمينات الاجتماعية']
+                    ),
+                    'link_label' => tx('Explore people & organization', 'اكتشف الأفراد والمؤسسة'),
+                    'link' => '/people-organization',
+                ],
+                [
+                    'icon' => 'graduation-cap',
+                    'title' => tx('Training & coaching', 'التدريب والكوتشينغ'),
+                    'text' => tx('Training programs that build confidence and team performance, plus business and executive coaching for leaders.', 'برامج تدريبية تبني الثقة وتعزّز أداء الفرق، إلى جانب كوتشينغ الأعمال والكوتشينغ التنفيذي للقادة.'),
+                    'points' => L(
+                        ['Customized in-house workshops', 'Online workshops', 'Business Coaching', 'Executive Coaching'],
+                        ['ورش عمل مخصّصة داخل المؤسسة', 'ورش عمل عبر الإنترنت', 'كوتشينغ الأعمال', 'الكوتشينغ التنفيذي']
+                    ),
+                    'link_label' => tx('Explore learning & growth', 'اكتشف التعلّم والنمو'),
+                    'link' => '/learning-leadership',
+                ],
+                [
+                    'icon' => 'sun-medium',
+                    'title' => tx('Employee wellbeing', 'رفاه الموظفين'),
+                    'text' => tx(
+                        'Wellbeing days, wellness activities and awareness programs designed around your workforce — complementing your medical insurance, HR and training initiatives.',
+                        'أيام للرفاه وأنشطة للعافية وبرامج توعوية مصمّمة وفق قواك العاملة، تكمّل برامج التأمين الطبي والموارد البشرية والتدريب في مؤسستك.'
+                    ),
+                    'points' => L(
+                        ['Wellbeing Days & Corporate Events', 'Employee Wellness Activities', 'Mental Health Awareness Sessions', 'Stress Management Workshops', 'Work-Life Balance Programs'],
+                        ['أيام الرفاه والفعاليات المؤسسية', 'أنشطة العافية للموظفين', 'جلسات التوعية بالصحة النفسية', 'ورش عمل إدارة الضغوط', 'برامج التوازن بين العمل والحياة']
+                    ),
+                    'link_label' => tx('Explore employee wellbeing', 'اكتشف رفاه الموظفين'),
+                    'link' => '/employee-wellbeing',
+                ],
+            ],
+        ]),
+        B('insights', [
+            'anchor' => 'insights',
+            'background' => 'ivory',
+            'eyebrow' => tx('Insights', 'رؤى ومقالات'),
+            'title' => tx('Ideas for better *benefits and people decisions*', 'أفكار لقرارات أفضل في *المزايا والموارد البشرية*'),
+            'limit' => 3,
+        ]),
+        B('testimonials', ['background' => 'ivory', 'eyebrow' => tx('Client perspectives', 'آراء العملاء'), 'title' => tx('What our clients *say*', 'ماذا *يقول* عملاؤنا')]),
+        B('faq', [
+            'anchor' => 'faq',
+            'source' => 'home',
+            'background' => 'white',
+            'eyebrow' => tx('FAQ', 'الأسئلة الشائعة'),
+            'title' => tx('Frequently asked *questions*', '*الأسئلة* الشائعة'),
+        ]),
+        B('cta_band', [
+            'layout' => 'contact',
+            'eyebrow' => tx('Let’s talk', 'لنتحدث'),
+            'title' => tx('Build a *healthier, stronger* organization', 'ابنِ مؤسسة *أكثر صحة وقوة*'),
+            'lead' => tx('Tell us about your people and your priorities. We will help you find the right next step.', 'حدّثنا عن موظفيك وأولوياتك، وسنساعدك على تحديد الخطوة التالية المناسبة.'),
+            'cta_label' => tx('Talk to Our Experts', 'تحدّث إلى خبرائنا'),
+            'cta_link' => '/contact#contact-form',
+        ]),
+
+        // ---- Earlier homepage sections, kept hidden (re-enable from the CMS if needed) ----
+        hidden_section(B('challenges', [
             'layout' => 'numbered',
             'background' => 'white',
             'eyebrow' => tx('Business challenges', 'تحديات الأعمال'),
@@ -70,8 +207,8 @@ return [
                 I(null, tx('Employee experience', 'تجربة الموظفين'), tx('How do benefits contribute to the way people feel about working here?', 'كيف تسهم المزايا في شعور الأفراد تجاه العمل في المؤسسة؟')),
                 I(null, tx('Benefits planning', 'تخطيط المزايا'), tx('How should our benefits evolve as the organization grows?', 'كيف يجب أن تتطور مزايانا مع نمو المؤسسة؟')),
             ],
-        ]),
-        B('process', [
+        ])),
+        hidden_section(B('process', [
             'layout' => 'timeline',
             'background' => 'ivory',
             'eyebrow' => tx('The medical insurance journey', 'رحلة التأمين الطبي'),
@@ -86,8 +223,8 @@ return [
                 ['title' => tx('Manage', 'الإدارة'), 'text' => tx('Support for HR and employees.', 'دعم الموارد البشرية والموظفين.')],
                 ['title' => tx('Optimize', 'التحسين'), 'text' => tx('Review and improve at renewal.', 'المراجعة والتحسين عند التجديد.')],
             ],
-        ]),
-        B('ecosystem', [
+        ])),
+        hidden_section(B('ecosystem', [
             'background' => 'white',
             'eyebrow' => tx('Health & benefits ecosystem', 'منظومة الصحة والمزايا'),
             'title' => tx('Everything connects to *your people*', 'كل شيء يرتبط *بموظفيك*'),
@@ -101,23 +238,23 @@ return [
                 I('graduation-cap', tx('Learning', 'التعلّم'), tx('Training that builds skills across the organization.', 'تدريب يبني المهارات على مستوى المؤسسة.')),
                 I('compass', tx('Leadership', 'القيادة'), tx('Coaching for the people who lead others.', 'كوتشينغ لمن يقودون الآخرين.')),
             ],
-        ]),
-        B('insurance_lines', [
+        ])),
+        hidden_section(B('insurance_lines', [
             'background' => 'mist',
             'eyebrow' => tx('Other insurance solutions', 'حلول تأمينية أخرى'),
             'title' => tx('Protection beyond *health*', 'حماية تتجاوز *الصحة*'),
             'lead' => tx('Complete your organization’s protection with life, auto and property insurance — compared clearly and supported by the same team.', 'أكمل حماية مؤسستك بالتأمين على الحياة والمركبات والممتلكات، مع مقارنة واضحة ودعم من الفريق نفسه.'),
             'cta_label' => tx('All insurance solutions', 'جميع الحلول التأمينية'),
             'cta_link' => '/insurance',
-        ]),
-        B('beyond', [
+        ])),
+        hidden_section(B('beyond', [
             'background' => 'ivory',
             'art' => 'beyond',
             'eyebrow' => tx('Beyond insurance', 'ما بعد التأمين'),
             'title' => tx('Stronger people. *Stronger organizations.*', 'أفراد أقوى. *ومؤسسات أقوى.*'),
             'lead' => tx('Protecting people is only part of the picture. We also help organizations structure, develop and lead them.', 'حماية الأفراد ليست سوى جزء من الصورة، فنحن نساعد المؤسسات أيضًا على تنظيمهم وتطويرهم وقيادتهم.'),
-        ]),
-        B('split_feature', [
+        ])),
+        hidden_section(B('split_feature', [
             'background' => 'white',
             'image_side' => 'start',
             'art' => 'people',
@@ -132,60 +269,13 @@ return [
             'aside_text' => tx('Benefits work best when they fit your structure, policies and people strategy.', 'تحقق المزايا أفضل النتائج عندما تتوافق مع هيكلك وسياساتك واستراتيجيتك للأفراد.'),
             'cta_label' => tx('Explore people & organization', 'اكتشف الأفراد والمؤسسة'),
             'cta_link' => '/people-organization',
-        ]),
-        B('programs', [
+        ])),
+        hidden_section(B('programs', [
             'background' => 'mist',
             'eyebrow' => tx('Training & development', 'التدريب والتطوير'),
             'title' => tx('Developing skills that *drive growth*', 'تطوير مهارات *تدفع النمو*'),
             'lead' => tx('We design impactful training programs that inspire change, build confidence and strengthen team performance — delivered as customized in-house or online workshops.', 'نصمّم برامج تدريبية مؤثرة تُلهم التغيير وتبني الثقة وتعزّز أداء الفرق، وتُقدَّم كورش عمل مخصّصة داخل المؤسسة أو عبر الإنترنت.'),
             'limit' => 4,
-        ]),
-        B('pillars', [
-            'layout' => 'numbers',
-            'background' => 'white',
-            'eyebrow' => tx('Why WAFA', 'لماذا WAFA'),
-            'title' => tx('A partner who sees the *whole picture*', 'شريك يرى *الصورة كاملة*'),
-            'items' => [
-                I(null, tx('Expertise', 'الخبرة'), tx('Deep understanding of HR, insurance and business operations.', 'فهم عميق للموارد البشرية والتأمين وعمليات الأعمال.')),
-                I(null, tx('Excellence', 'التميّز'), tx('Trainers and coaches with hands-on experience.', 'مدرّبون وكوتشز يتمتعون بخبرة عملية.')),
-                I(null, tx('Tailored solutions', 'حلول مخصّصة'), tx('Tailored solutions for every industry and organization size.', 'حلول مخصّصة لكل قطاع ولكل حجم مؤسسة.')),
-                I(null, tx('Partnership', 'الشراكة'), tx('Long-term partnerships built on trust and transparency.', 'شراكات طويلة الأمد مبنية على الثقة والشفافية.')),
-            ],
-        ]),
-        B('process', [
-            'layout' => 'cards',
-            'background' => 'ivory',
-            'eyebrow' => tx('How we work', 'كيف نعمل'),
-            'title' => tx('Six steps, *one partnership*', 'ست خطوات، *وشراكة واحدة*'),
-            'items' => [
-                ['title' => tx('Understand', 'الفهم'), 'text' => tx('We listen first and learn how your organization works.', 'نستمع أولًا ونتعرّف على طريقة عمل مؤسستك.')],
-                ['title' => tx('Assess', 'التقييم'), 'text' => tx('We review what is in place and where the gaps are.', 'نراجع الوضع القائم ونحدد الفجوات.')],
-                ['title' => tx('Design', 'التصميم'), 'text' => tx('We shape solutions around your needs and budget.', 'نصمّم الحلول وفق احتياجاتك وميزانيتك.')],
-                ['title' => tx('Implement', 'التنفيذ'), 'text' => tx('We put the solution in place with your team.', 'نطبّق الحل بالتعاون مع فريقك.')],
-                ['title' => tx('Support', 'الدعم'), 'text' => tx('We stay available for questions and follow-up.', 'نبقى متاحين للاستفسارات والمتابعة.')],
-                ['title' => tx('Improve', 'التحسين'), 'text' => tx('We review results and refine over time.', 'نراجع النتائج ونحسّنها بمرور الوقت.')],
-            ],
-        ]),
-        B('insights', [
-            'background' => 'white',
-            'eyebrow' => tx('Insights', 'رؤى ومقالات'),
-            'title' => tx('Ideas for better *benefits and people decisions*', 'أفكار لقرارات أفضل في *المزايا والموارد البشرية*'),
-            'limit' => 4,
-        ]),
-        B('testimonials', ['background' => 'ivory', 'eyebrow' => tx('Client perspectives', 'آراء العملاء'), 'title' => tx('What our clients *say*', 'ماذا *يقول* عملاؤنا')]),
-        B('faq', [
-            'source' => 'home',
-            'background' => 'mist',
-            'eyebrow' => tx('FAQ', 'الأسئلة الشائعة'),
-            'title' => tx('Frequently asked *questions*', '*الأسئلة* الشائعة'),
-        ]),
-        B('cta_band', [
-            'layout' => 'contact',
-            'eyebrow' => tx('Let’s talk', 'لنتحدث'),
-            'title' => tx('Build a *healthier, stronger* organization', 'ابنِ مؤسسة *أكثر صحة وقوة*'),
-            'lead' => tx('Tell us about your people and your priorities. We will help you find the right next step.', 'حدّثنا عن موظفيك وأولوياتك، وسنساعدك على تحديد الخطوة التالية المناسبة.'),
-            'cta_label' => tx('Talk to Our Experts', 'تحدّث إلى خبرائنا'),
-            'cta_link' => '/contact#contact-form',
-        ]),
+        ])),
     ],
 ];

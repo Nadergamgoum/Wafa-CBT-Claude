@@ -4,9 +4,9 @@
 ------------------------------------------------------------------- */
 :root {
   /* Brand */
-  --brand-primary: #16191c;      /* WAFA ink — near-black from the official logo */
-  --brand-secondary: #0e7f75;    /* WAFA teal, accessible shade for white text (≥ 4.5:1) */
-  --brand-accent: #19baab;       /* official WAFA teal (logo dot) — accents, dark backgrounds */
+  --brand-primary: #075475;      /* approved logo navy (8.3:1 on white) */
+  --brand-secondary: #0a7a84;    /* teal derived from the logo teal for text and white-text buttons (5.1:1) */
+  --brand-accent: #0da7b2;       /* approved logo teal — accents, icons, dark backgrounds (not for small text on white) */
 
   --c-primary: var(--brand-primary);
   --c-primary-700: color-mix(in oklab, var(--brand-primary) 82%, black);
@@ -21,32 +21,34 @@
   --c-accent: var(--brand-accent);
   --c-accent-700: color-mix(in oklab, var(--brand-accent) 70%, black);
   --c-accent-100: color-mix(in oklab, var(--brand-accent) 16%, white);
+  /* Lighter logo teal for text/icons on navy backgrounds (≥ 4.5:1 on --c-dark). */
+  --c-accent-on-dark: color-mix(in oklab, var(--brand-accent) 68%, white);
 
   /* Surfaces */
-  --c-dark: color-mix(in oklab, var(--brand-primary) 88%, #000);
+  --c-dark: color-mix(in oklab, var(--brand-primary) 78%, #000);   /* deep navy */
   --c-dark-2: color-mix(in oklab, var(--brand-primary) 92%, var(--brand-secondary));
-  --c-ivory: #f6f5f1;
-  --c-mist: #eef5f4;
+  --c-ivory: #f5f8fa;           /* subtle cool neutral (was warm ivory) */
+  --c-mist: #edf5f7;
   --c-white: #ffffff;
 
   /* Text */
-  --c-ink: #15191c;
-  --c-ink-2: #30373b;
-  --c-muted: #525c61;
-  --c-on-dark: #f3f6f8;
-  --c-on-dark-muted: #b8c2c3;
+  --c-ink: #10222d;              /* navy-tinted near-black for body headings */
+  --c-ink-2: #2b3d48;
+  --c-muted: #4f5f6a;            /* 6.6:1 on white */
+  --c-on-dark: #f2f7f9;
+  --c-on-dark-muted: #b7cad3;
 
   /* Neutral scale */
-  --n-50: #f7f9f9;
-  --n-100: #eef1f1;
-  --n-200: #dee3e4;
-  --n-300: #c6ced0;
-  --n-400: #99a4a7;
-  --n-500: #6a767a;
-  --n-600: #525c61;
-  --n-700: #3a4246;
-  --n-800: #232a2e;
-  --n-900: #15191c;
+  --n-50: #f6f9fa;
+  --n-100: #edf2f4;
+  --n-200: #dce4e8;
+  --n-300: #c3cfd5;
+  --n-400: #96a6ae;
+  --n-500: #67777f;
+  --n-600: #4f5f6a;
+  --n-700: #384953;
+  --n-800: #21323c;
+  --n-900: #10222d;
 
   /* States */
   --c-success: #17734a;
@@ -91,9 +93,9 @@
   --radius: 14px;
   --radius-lg: 22px;
   --radius-xl: 32px;
-  --shadow-sm: 0 1px 2px rgb(16 22 24 / 6%), 0 2px 8px rgb(16 22 24 / 5%);
-  --shadow: 0 2px 6px rgb(16 22 24 / 6%), 0 12px 32px rgb(16 22 24 / 9%);
-  --shadow-lg: 0 8px 24px rgb(16 22 24 / 10%), 0 30px 70px rgb(16 22 24 / 16%);
+  --shadow-sm: 0 1px 2px rgb(7 52 72 / 6%), 0 2px 8px rgb(7 52 72 / 5%);
+  --shadow: 0 2px 6px rgb(7 52 72 / 6%), 0 12px 32px rgb(7 52 72 / 9%);
+  --shadow-lg: 0 8px 24px rgb(7 52 72 / 10%), 0 30px 70px rgb(7 52 72 / 15%);
   --ease: cubic-bezier(.22, .61, .36, 1);
 
   --header-h: 76px;
@@ -115,12 +117,12 @@
   --lh-snug: 1.45;
 }
 
-/* Service accents — subtle variations within the WAFA ink/teal family */
+/* Service accents — subtle variations within the approved navy/teal family */
 [data-accent='teal'] { --svc: var(--c-secondary); --svc-soft: var(--c-secondary-50); --svc-tint: var(--c-secondary-100); }
 [data-accent='navy'] { --svc: var(--c-primary); --svc-soft: var(--c-primary-50); --svc-tint: var(--c-primary-100); }
-[data-accent='sky'] { --svc: #2f6670; --svc-soft: #eef4f5; --svc-tint: #d9e7e9; }
-[data-accent='amber'] { --svc: #0a5f58; --svc-soft: #edf5f4; --svc-tint: #d3e8e5; }
-[data-accent='sage'] { --svc: #3f7564; --svc-soft: #eff5f2; --svc-tint: #dbe9e3; }
-[data-accent='plum'] { --svc: #4a5157; --svc-soft: #f3f4f5; --svc-tint: #e2e5e7; }
+[data-accent='sky'] { --svc: #1d6a8a; --svc-soft: #eef5f8; --svc-tint: #d8e8ef; }
+[data-accent='amber'] { --svc: #08666e; --svc-soft: #ecf6f7; --svc-tint: #d2eaec; }
+[data-accent='sage'] { --svc: #0f6f7a; --svc-soft: #edf6f7; --svc-tint: #d6ebee; }
+[data-accent='plum'] { --svc: #3d5868; --svc-soft: #f1f5f7; --svc-tint: #dfe7ec; }
 [data-accent='gold'] { --svc: var(--c-secondary); --svc-soft: var(--c-secondary-50); --svc-tint: var(--c-secondary-100); }
 [data-accent] { --svc-ink: color-mix(in oklab, var(--svc) 80%, #000); }

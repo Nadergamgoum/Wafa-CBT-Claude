@@ -25,8 +25,8 @@
 .catfeat__media { border-radius: 0; min-block-size: 260px; }
 .catfeat__body { display: grid; gap: 16px; padding: clamp(24px, 4vw, 56px); align-content: center; justify-items: start; background: linear-gradient(150deg, var(--c-dark), color-mix(in oklab, var(--c-secondary) 40%, var(--c-dark))); }
 .catfeat__body .h2 { color: #fff; }
-.catfeat__body .lead { color: #dde4e5; }
-.catfeat__body .pill { background: rgb(255 255 255 / 12%); color: var(--c-accent); }
+.catfeat__body .lead { color: #dbe7ec; }
+.catfeat__body .pill { background: rgb(255 255 255 / 12%); color: var(--c-accent-on-dark); }
 .catfeat .checks li::before { background-color: rgb(255 255 255 / 12%); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2319baab' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
 .catlist { list-style: none; display: grid; gap: 20px; }
 @media (min-width: 768px) { .catlist { grid-template-columns: repeat(2, 1fr); } }

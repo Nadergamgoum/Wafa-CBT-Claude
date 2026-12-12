@@ -27,8 +27,8 @@ class TrafficChart extends ChartWidget
 
         return [
             'datasets' => [
-                ['label' => 'Page views', 'data' => $d['views'], 'borderColor' => '#0e7f75', 'backgroundColor' => 'rgba(14,127,117,.12)', 'fill' => true, 'tension' => .35],
-                ['label' => 'Visitors', 'data' => $d['visitors'], 'borderColor' => '#16191c', 'backgroundColor' => 'transparent', 'tension' => .35],
+                ['label' => 'Page views', 'data' => $d['views'], 'borderColor' => '#0a7a84', 'backgroundColor' => 'rgba(10,122,132,.12)', 'fill' => true, 'tension' => .35],
+                ['label' => 'Visitors', 'data' => $d['visitors'], 'borderColor' => '#075475', 'backgroundColor' => 'transparent', 'tension' => .35],
             ],
             'labels' => $d['labels'],
         ];

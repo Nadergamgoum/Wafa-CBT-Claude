@@ -93,7 +93,7 @@
 
 .icon-tile { display: grid; place-items: center; inline-size: 52px; block-size: 52px; border-radius: 14px; background: var(--svc-tint); color: var(--svc); flex: none; }
 .icon-tile .icon { inline-size: 26px; block-size: 26px; }
-.on-dark .icon-tile { background: rgb(255 255 255 / 9%); color: var(--c-accent); }
+.on-dark .icon-tile { background: rgb(255 255 255 / 9%); color: var(--c-accent-on-dark); }
 
 /* Check list */
 .checks { list-style: none; display: grid; gap: 12px; }

@@ -68,14 +68,17 @@
                 @endforeach
             </ol>
         @else
-            <ol class="tline" style="--n: {{ $n }}">
-                @foreach ($items as $ii => $it)
-                    <li class="tline__step">
-                        <span class="tline__node" aria-hidden="true">{{ str_pad($ii + 1, 2, '0', STR_PAD_LEFT) }}</span>
-                        <div><h3 class="h4">{{ t($it['title'] ?? null) }}</h3><p>{{ t($it['text'] ?? null) }}</p></div>
-                    </li>
-                @endforeach
-            </ol>
+            <div class="rail tline-rail" data-rail>
+                <ol class="tline rail__track" data-rail-track tabindex="0" style="--n: {{ $n }}" aria-label="{{ plain_title(t($b['title'] ?? null)) }}">
+                    @foreach ($items as $ii => $it)
+                        <li class="tline__step">
+                            <span class="tline__node" aria-hidden="true">{{ str_pad($ii + 1, 2, '0', STR_PAD_LEFT) }}</span>
+                            <div><h3 class="h4">{{ t($it['title'] ?? null) }}</h3><p>{{ t($it['text'] ?? null) }}</p></div>
+                        </li>
+                    @endforeach
+                </ol>
+                @include('partials.rail-controls')
+            </div>
         @endif
 
         @if (t($b['cta_label'] ?? null))

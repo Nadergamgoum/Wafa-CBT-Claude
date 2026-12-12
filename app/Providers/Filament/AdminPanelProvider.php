@@ -40,9 +40,9 @@ class AdminPanelProvider extends PanelProvider
             ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)
             ->colors([
-                // WAFA teal, pinned so buttons use #0E7F75 (white text passes WCAG AA).
-                'primary' => [50 => '#f1f7f7', 100 => '#ddedec', 200 => '#bcdbd8', 300 => '#8bc2bd', 400 => '#56a59e', 500 => '#2b8e86',
-                    600 => '#0e7f75', 700 => '#0b6860', 800 => '#09544d', 900 => '#07403a', 950 => '#042925'],
+                // Approved WAFA logo teal family, pinned so buttons use #0A7A84 (white text passes WCAG AA).
+                'primary' => [50 => '#effafb', 100 => '#d6f1f3', 200 => '#ade2e6', 300 => '#76cdd3', 400 => '#0da7b2', 500 => '#0a8089',
+                    600 => '#0a7a84', 700 => '#08646d', 800 => '#075475', 900 => '#06435d', 950 => '#032a3c'],
                 'gray' => Color::Slate,
             ])
             ->defaultAvatarProvider(\App\Filament\Support\InitialsAvatar::class)

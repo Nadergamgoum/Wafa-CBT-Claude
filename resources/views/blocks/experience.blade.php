@@ -16,11 +16,14 @@
                 @foreach ($items as $ii => $it)
                     <div class="exp__panel" role="tabpanel" id="{{ $bid }}-p{{ $ii }}" aria-labelledby="{{ $bid }}-t{{ $ii }}" tabindex="0" @if($ii !== 0) hidden @endif>
                         <span class="exp__panel-ico">{!! icon($it['icon'] ?? 'user-round', 'icon icon--lg') !!}</span>
-                        <p class="exp__moment">{{ __('site.moment') }} {{ $ii + 1 }} / {{ count($items) }}</p>
+                        @unless ($it['link'] ?? null)<p class="exp__moment">{{ __('site.moment') }} {{ $ii + 1 }} / {{ count($items) }}</p>@endunless
                         <h3 class="h2">{{ t($it['title'] ?? null) }}</h3>
                         <p class="lead">{{ t($it['text'] ?? null) }}</p>
                         @if ($pts = lines($it['points'] ?? null))
                             <ul class="checks">@foreach ($pts as $p)<li>{{ $p }}</li>@endforeach</ul>
+                        @endif
+                        @if (($ll = t($it['link_label'] ?? null)) && ($it['link'] ?? null))
+                            <p class="exp__link"><a class="link-arrow" href="{{ link_url($it['link']) }}">{{ $ll }} {!! icon('arrow-right', 'icon flip-rtl') !!}</a></p>
                         @endif
                     </div>
                 @endforeach

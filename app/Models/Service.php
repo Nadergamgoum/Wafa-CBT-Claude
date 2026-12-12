@@ -93,6 +93,6 @@ class Service extends Model
     {
         $key = $this->illustration ?: $this->family;
 
-        return asset('images/art/'.$key.($kind === 'hero' ? '' : '-'.$kind).'.svg');
+        return asset('images/art/'.$key.($kind === 'hero' ? '' : '-'.$kind).'.svg').'?v='.\App\Support\Brand::ASSET_VERSION;
     }
 }

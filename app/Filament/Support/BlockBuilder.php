@@ -147,6 +147,9 @@ class BlockBuilder
             'value_title' => 'Value heading', 'value' => 'Value for employers and employees', 'note' => 'Important note (optional)',
             'photos' => 'Photo gallery (optional)', 'index_title' => 'Index heading',
             'limit' => 'Number of items', 'points' => 'Bullet points',
+            'featured_badge' => 'Flagship badge', 'featured_title' => 'Flagship heading', 'featured_text' => 'Flagship text',
+            'featured_link_label' => 'Flagship button text', 'featured_link' => 'Flagship button link',
+            'explore_label' => 'Card link text (optional)', 'link_label' => 'Text link label (optional)', 'link' => 'Text link URL',
             default => Str::headline($key),
         };
     }
@@ -154,7 +157,7 @@ class BlockBuilder
     protected static function blockIcon(string $type): string
     {
         return match ($type) {
-            'hero_home', 'medical_spotlight' => 'heroicon-o-star',
+            'hero_home', 'medical_spotlight', 'service_categories' => 'heroicon-o-star',
             'faq' => 'heroicon-o-question-mark-circle',
             'cta_band' => 'heroicon-o-megaphone',
             'process', 'roadmap', 'transformation', 'engagement' => 'heroicon-o-arrow-trending-up',

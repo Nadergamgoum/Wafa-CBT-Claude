@@ -69,8 +69,8 @@ class SiteSettings extends Page
                         MediaPicker::make('brand.favicon', 'Favicon / app icon (square, at least 512 px)'),
                         MediaPicker::make('brand.og_image', 'Default social sharing image (1200 × 630)'),
                     ]),
-                    Section::make('Brand colours')->description('Official WAFA palette: ink #16191C, accessible teal #0E7F75 and logo teal #19BAAB. All tints and states are derived automatically. Keep white text readable on the secondary colour.')->columns(3)->schema([
-                        ColorPicker::make('brand.color_primary')->label('Primary (ink — text, dark sections)')->regex('/^#[0-9a-fA-F]{6}$/'),
+                    Section::make('Brand colours')->description('Approved WAFA logo palette: navy #075475, accessible teal #0A7A84 (derived from the logo teal) and logo teal #0DA7B2. All tints and states are derived automatically. Keep white text readable on the secondary colour.')->columns(3)->schema([
+                        ColorPicker::make('brand.color_primary')->label('Primary (logo navy — headings, dark sections)')->regex('/^#[0-9a-fA-F]{6}$/'),
                         ColorPicker::make('brand.color_secondary')->label('Secondary (buttons, links)')->regex('/^#[0-9a-fA-F]{6}$/'),
                         ColorPicker::make('brand.color_accent')->label('Accent (logo teal, highlights)')->regex('/^#[0-9a-fA-F]{6}$/'),
                     ]),

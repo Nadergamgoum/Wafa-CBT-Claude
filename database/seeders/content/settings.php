@@ -20,11 +20,11 @@ return [
         'logo_light' => null,
         'favicon' => null,
         'og_image' => null,
-        // Official WAFA palette: near-black ink, accessible deep teal (white text
-        // passes WCAG AA on it) and the official logo teal #19BAAB as accent.
-        'color_primary' => '#16191c',
-        'color_secondary' => '#0e7f75',
-        'color_accent' => '#19baab',
+        // Approved WAFA logo palette (Dec 2026): navy #075475, an accessible teal
+        // derived from the logo teal for text/buttons, and the logo teal #0DA7B2.
+        'color_primary' => '#075475',
+        'color_secondary' => '#0a7a84',
+        'color_accent' => '#0da7b2',
         'heading_font' => 'serif',
     ],
     'contact' => [

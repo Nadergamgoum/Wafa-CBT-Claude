@@ -17,7 +17,8 @@
             <div class="contact__form-card" id="contact-form">
                 <h2 class="h3">{{ __('form.title') }}</h2>
                 <p class="muted">{{ __('form.intro') }}</p>
-                @include('partials.enquiry-form', ['type' => 'contact'])
+                @php $preService = is_string($f = request()->query('service')) ? \App\Support\Content::serviceByFamily($f) : null; @endphp
+                @include('partials.enquiry-form', ['type' => 'contact', 'service' => $preService ? t($preService->title) : null])
             </div>
         </div>
         <aside class="contact__aside">

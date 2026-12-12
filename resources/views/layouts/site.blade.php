@@ -16,7 +16,7 @@
     <link rel="icon" href="{{ \App\Support\Brand::faviconUrl(32) }}" sizes="32x32">
     <link rel="icon" href="{{ \App\Support\Brand::faviconUrl(192) }}" sizes="192x192">
     <link rel="apple-touch-icon" href="{{ \App\Support\Brand::faviconUrl(180) }}">
-    <meta name="theme-color" content="{{ setting('brand.color_primary') ?: '#16191c' }}">
+    <meta name="theme-color" content="{{ setting('brand.color_primary') ?: '#075475' }}">
     @php
         $preload = $locale === 'ar'
             ? ['node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2', 'node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2']
