@@ -160,7 +160,7 @@ body.drawer-open { overflow: hidden; }
 .on-dark .crumbs [aria-current], .crumbs--light [aria-current] { color: #fff; }
 
 /* ===================== Footer ===================== */
-.site-footer { background: var(--c-dark); color: var(--c-on-dark-muted); padding-block: clamp(48px, 6vw, 88px) 24px; position: relative; overflow: hidden; }
+.site-footer { background: var(--c-dark); color: var(--c-on-dark-muted); padding-block: clamp(48px, 6vw, 88px) 24px; position: relative; overflow: hidden; overflow: clip; }
 .site-footer::before {
   content: ''; position: absolute; inset-inline-end: -180px; top: -220px; inline-size: 560px; block-size: 560px; border-radius: 50%;
   background: radial-gradient(circle, color-mix(in oklab, var(--c-secondary) 35%, transparent), transparent 65%); opacity: .45; pointer-events: none;

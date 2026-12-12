@@ -1,5 +1,5 @@
 /* ===================== Homepage hero ===================== */
-.hhero { position: relative; padding-block: clamp(28px, 5vw, 80px) clamp(40px, 6vw, 96px); overflow: hidden; }
+.hhero { position: relative; padding-block: clamp(28px, 5vw, 80px) clamp(40px, 6vw, 96px); overflow: hidden; overflow: clip; }
 .hhero__bg { position: absolute; inset: 0; background:
   radial-gradient(60% 70% at 85% 30%, var(--c-secondary-100), transparent 70%),
   radial-gradient(50% 60% at 10% 90%, var(--c-accent-100), transparent 70%),
@@ -51,7 +51,7 @@
 }
 
 /* ===================== Medical spotlight (flagship) ===================== */
-.mspot { overflow: hidden; background: linear-gradient(160deg, var(--c-dark) 0%, var(--c-dark-2) 55%, color-mix(in oklab, var(--c-secondary) 30%, var(--c-dark)) 120%); }
+.mspot { overflow: hidden; overflow: clip; background: linear-gradient(160deg, var(--c-dark) 0%, var(--c-dark-2) 55%, color-mix(in oklab, var(--c-secondary) 30%, var(--c-dark)) 120%); }
 .mspot__glow { position: absolute; inset-inline-end: -10%; top: -20%; inline-size: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--c-secondary) 45%, transparent), transparent 62%); opacity: .5; pointer-events: none; }
 .mspot__head { position: relative; display: grid; gap: 20px; margin-block-end: clamp(32px, 5vw, 64px); }
 @media (min-width: 1024px) { .mspot__head { grid-template-columns: 1.1fr .9fr; gap: 64px; align-items: end; } }
