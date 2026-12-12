@@ -521,3 +521,16 @@
 .svc--executive_coaching .section.bg-white { background: #f8fafb; }
 .svc--executive_coaching .h2 { font-weight: 400; }
 .svc--training .chal__card { background: #fff; border-style: dashed; }
+
+/* Mobile UX pass (Dec 2026): tabs show every choice at once on phones */
+@media (max-width: 767.98px) {
+  /* Tabs: all choices visible as one compact list; the panel does not repeat the tab title. */
+  .exp__list { grid-auto-flow: row; grid-template-columns: 1fr; grid-auto-columns: auto; overflow: visible; margin: 0; padding: 0; gap: 6px; }
+  .exp__tab, [dir='rtl'] .exp__tab { grid-template-columns: 32px 1fr; align-items: center; gap: 10px; padding: 10px; border-radius: var(--radius); min-block-size: 48px; text-align: start; }
+  .exp__label { font-size: 1rem; line-height: 1.3; }
+  .exp__ico { inline-size: 32px; block-size: 32px; }
+  .exp__panels { padding: 20px; border-radius: var(--radius-lg); }
+  .exp__panel .h2 { display: none; }
+  .exp__panel .lead { font-size: 1rem; }
+
+}

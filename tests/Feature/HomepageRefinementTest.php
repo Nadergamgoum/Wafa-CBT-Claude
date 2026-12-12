@@ -130,4 +130,15 @@ class HomepageRefinementTest extends TestCase
         $migration->down();
         $this->assertSame($old, $home->fresh()->sections);
     }
+
+    public function test_mobile_pass_keeps_homepage_compact(): void
+    {
+        $html = $this->get('/')->getContent();
+        preg_match('#<section class="section faq.*?</section>#s', $html, $faq);
+        $this->assertStringNotContainsString('aria-expanded="true"', $faq[0]); // homepage FAQs start closed
+        $this->assertStringContainsString('<article class="ins__featured hide-mobile">', $html);
+        $this->assertStringContainsString('<li class="ins__item hide-desktop">', $html); // featured article leads the phone swipe row
+        // Other pages still open their first answer.
+        $this->assertStringContainsString('aria-expanded="true"', $this->get('/insurance/medical-insurance')->getContent());
+    }
 }

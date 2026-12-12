@@ -636,3 +636,45 @@
   .hhero__chip { display: none; }
   .hhero__frame { aspect-ratio: 16 / 9; }
 }
+
+/* ===================== Mobile UX pass (Dec 2026) =====================
+   Phones only (< 768 px). Swipe rows are kept for service categories, the medical program areas
+   and insights; everything else uses compact, fully visible layouts. */
+@media (max-width: 767.98px) {
+  /* Hero: medical message and consultation button first; the decorative illustration is dropped. */
+  .hhero__visual { display: none; }
+  .hhero { padding-block: 20px 28px; }
+
+  /* Why WAFA: a compact numbered list instead of a carousel. */
+  .pillars__grid.rail__track { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; gap: 10px; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
+  .pillars__rail .rail__controls { display: none; }
+  .pillar { grid-template-columns: 44px 1fr; column-gap: 14px; row-gap: 4px; padding: 16px; }
+  .pillar::before { display: none; }
+  .pillar__num { grid-row: span 2; font-size: 1.6rem; }
+  .pillar .h3 { font-size: var(--fs-h4); margin: 0; }
+  .pillar p { margin: 0; }
+
+  /* Process timeline: a compact vertical stepper (all steps visible). */
+  .tline.rail__track { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; gap: 0; overflow: visible; margin: 0; padding: 0; scroll-snap-type: none; }
+  .tline-rail .rail__controls { display: none; }
+  .tline__step { grid-template-columns: 36px 1fr; gap: 14px; padding: 0 0 18px; }
+  .tline__step::before { top: 40px; bottom: 4px; inset-inline: 17px auto; inline-size: 2px; block-size: auto; }
+  .tline__step:last-child { padding-block-end: 0; }
+  .tline__node { inline-size: 36px; block-size: 36px; font-size: .85rem; }
+  .tline__step .h4 { margin-block-start: 6px; }
+  .tline__step p { margin-block-start: 2px; }
+
+  /* Insights: one swipe row of compact cards. */
+  .ins__grid { gap: 0; }
+  .ins__item { grid-template-columns: 1fr; padding: 14px; gap: 12px; align-content: start; block-size: 100%; }
+  .ins__all { margin-block-start: 16px; }
+
+  /* Contact band: the three channels as one compact row (the bottom bar already offers Call / WhatsApp). */
+  .cta__channels { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cta__channels a { flex-direction: column; justify-content: center; gap: 6px; padding: 12px 6px; min-block-size: 64px; text-align: center; }
+  .cta__channels small { display: none; }
+  .cta__channels strong { font-size: 1rem; }
+
+  /* FAQ spacing */
+  .faq .acc__btn { padding-block: 16px; }
+}

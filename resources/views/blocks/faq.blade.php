@@ -12,6 +12,8 @@
     }
     $list = $list->filter(fn ($f) => $f['q'] !== '')->values();
     $bg = $b['background'] ?? 'white';
+    // Homepage FAQs start closed (shorter page on phones); other pages open the first answer.
+    $openFirst = $source !== 'home';
 @endphp
 @if ($list->isNotEmpty())
 <section class="section faq {{ $bg === 'dark' ? 'on-dark' : 'bg-'.$bg }}" id="{{ $bid }}" aria-labelledby="{{ $bid }}-title">
@@ -27,11 +29,11 @@
             @foreach ($list as $fi => $f)
                 <div class="acc__item">
                     <h3 class="acc__h">
-                        <button type="button" class="acc__btn" id="{{ $bid }}-q{{ $fi }}" aria-expanded="{{ $fi === 0 ? 'true' : 'false' }}" aria-controls="{{ $bid }}-a{{ $fi }}" data-acc-btn>
+                        <button type="button" class="acc__btn" id="{{ $bid }}-q{{ $fi }}" aria-expanded="{{ $fi === 0 && $openFirst ? 'true' : 'false' }}" aria-controls="{{ $bid }}-a{{ $fi }}" data-acc-btn>
                             <span>{{ $f['q'] }}</span><span class="acc__sign" aria-hidden="true"></span>
                         </button>
                     </h3>
-                    <div class="acc__panel" id="{{ $bid }}-a{{ $fi }}" role="region" aria-labelledby="{{ $bid }}-q{{ $fi }}" @if($fi !== 0) hidden @endif>{!! nl2br(e(strip_tags($f['a']))) !!}</div>
+                    <div class="acc__panel" id="{{ $bid }}-a{{ $fi }}" role="region" aria-labelledby="{{ $bid }}-q{{ $fi }}" @if($fi !== 0 || ! $openFirst) hidden @endif>{!! nl2br(e(strip_tags($f['a']))) !!}</div>
                 </div>
             @endforeach
         </div>
