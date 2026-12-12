@@ -192,3 +192,28 @@ php artisan filament:assets
 php artisan wafa:admin
 php artisan serve      # http://127.0.0.1:8000  ·  admin: http://127.0.0.1:8000/admin
 ```
+
+## Appendix C — Small patch releases (GitHub → Stage2 → Production, no SSH needed)
+
+Used on 12 Dec 2026 for the new logo and typography. Suitable for code/asset changes that need no
+new Composer packages.
+
+1. Commit the change, run the tests, `npm run build`.
+2. `scripts/build-patch.sh <name> HEAD <changed files…>` — creates `deploy/releases/<name>.zip`
+   with the files mapped to the server layout (`public/…` → `public_html/…`, others → `wafa-app/…`),
+   the current `public/build`, and `baseline.sha256` (the expected server version of every replaced
+   application file). It prints the archive checksum.
+3. Commit the archive (`git add -f`), then add a launcher `deploy/releases/<name>.run.sh` that pins
+   that commit and checksum (copy an existing one), commit and push.
+4. Create a one-off cron job (Hostinger API or hPanel → Advanced → Cron Jobs) for **Stage2**:
+   `curl -fsSL https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/<launcher-commit>/deploy/releases/<name>.run.sh | bash -s stage2.wafa-cbt.com`
+   After it has run once, read its output and **delete the cron job**.
+   `deploy/hostinger-patch.sh` checks the archive checksum and the baseline, aborts without changing
+   anything on a mismatch, backs up every replaced file to `~/backups/patch-<time>-<site>/`, copies
+   the files, and rebuilds Laravel's caches. `.env`, `storage`, `uploads` and the database are never touched.
+5. QA Stage2. Then repeat step 4 with `wafa-cbt.com`.
+
+Rollback of a patch: extract `~/backups/patch-<time>-<site>/replaced-files.tgz` in
+`~/domains/<site>/` (it restores the previous versions; files that were new in the patch can stay or be
+removed using `release-file-list.txt`), then run `php artisan optimize:clear && php artisan optimize`
+in `wafa-app`.
