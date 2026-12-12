@@ -21,7 +21,7 @@ curl -fsSL "$URL" -o "$WORK/release.zip"
 echo "$SUM  $WORK/release.zip" | sha256sum -c - >/dev/null || { echo "ABORT: release checksum mismatch"; exit 1; }
 mkdir "$WORK/x"; "$PHP" -r '$z=new ZipArchive; if($z->open($argv[1])!==true) exit(1); $z->extractTo($argv[2]); $z->close();' "$WORK/release.zip" "$WORK/x"
 cd "$ROOT"
-if [ -f "$WORK/x/baseline.sha256" ]; then
+if [ -s "$WORK/x/baseline.sha256" ]; then
   sha256sum -c "$WORK/x/baseline.sha256" >/dev/null 2>&1 || { echo "ABORT: server files differ from the expected baseline:"; sha256sum -c "$WORK/x/baseline.sha256" 2>&1 | grep -v ': OK$' || true; exit 1; }
   echo "baseline verified"
 fi
