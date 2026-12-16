@@ -19,10 +19,10 @@ echo "== sensitive-looking files inside public_html (should be none)"
 find "$PUB" \( -name '.env*' -o -name '*.sql' -o -name '*.sql.gz' -o -name '*.zip' -o -name '*.tgz' -o -name '*.tar*' -o -name '*.bak' -o -name '*.log' -o -name '.git' -o -name 'composer.json' -o -name '*.sh' \) -print 2>/dev/null | sed "s#$HOME/##" | head -40
 echo "php files under uploads (should be none): $(find "$PUB/uploads" -name '*.php*' 2>/dev/null | wc -l)"
 [ -f "$PUB/uploads/.htaccess" ] && { echo "uploads/.htaccess:"; sed 's/^/   /' "$PUB/uploads/.htaccess"; }
-echo "== storage sizes"; du -sh "$APP/storage/logs" "$APP/storage/framework/sessions" "$PUB/uploads" "$APP" 2>/dev/null | sed "s#$HOME/##"
-echo "== home directory (name size) — inventory only"; du -sh "$HOME"/* "$HOME"/.[!.]* 2>/dev/null | sed "s#$HOME/##" | sort -k2 | head -60
+echo "== storage sizes"; timeout 60 du -sh "$APP/storage/logs" "$APP/storage/framework/sessions" "$PUB/uploads" "$APP" 2>/dev/null | sed "s#$HOME/##"
+echo "== home directory (names only)"; ls -A "$HOME" | tr '\n' ' '; echo
 echo "== domains"; ls "$HOME/domains"
-echo "== backups (newest first)"; ls -lt "$HOME/backups" 2>/dev/null | awk 'NR>1{print $1, $5, $6, $7, $8, $9}' | head -40
+echo "== backups (newest first; total $(timeout 60 du -sh "$HOME/backups" 2>/dev/null | cut -f1))"; ls -lt "$HOME/backups" 2>/dev/null | awk 'NR>1{print $1, $5, $6, $7, $8, $9}' | head -40
 echo "== deploy-work leftovers"; find "$HOME/deploy-work" -maxdepth 2 2>/dev/null | sed "s#$HOME/##" | head -40
 echo "== user crontab"; crontab -l 2>/dev/null | sed 's/^/   /' || echo "   (none / not readable)"
 echo "== application audit"
