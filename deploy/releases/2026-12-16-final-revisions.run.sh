@@ -5,8 +5,8 @@
 # generated variants) are copied into a private backup folder outside public_html, so a rollback can restore them.
 set -euo pipefail
 [ "${1:-}" = "stage2.wafa-cbt.com" ] || { echo "ABORT: this launcher is for stage2.wafa-cbt.com only"; exit 1; }
-REL=1351b1ec7fa49c07dcccf19fa1718a7cd36d6e67
-SUM=4df72f9da677d9b2b56191e3a24b37e14ac5fe7fe27325b406e8809ea947079f
+REL=90622f16d8c1e2692fc74bf519085b24029276fd
+SUM=887dac8180b0de95852ba0624fef562af15b2ee3a7eee9b3fa4ba20dff9b1217
 BASE=https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/$REL
 ROOT="$HOME/domains/$1"
 mkdir -p "$HOME/backups" && chmod 700 "$HOME/backups"
