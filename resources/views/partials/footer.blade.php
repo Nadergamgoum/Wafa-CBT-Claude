@@ -26,7 +26,7 @@
                 @if ($social)
                     <ul class="social" aria-label="{{ __('site.follow_us') }}">
                         @foreach ($social as $s)
-                            <li><a href="{{ $s['url'] }}" target="_blank" rel="noopener me" aria-label="{{ $s['label'] }}">{!! icon('b-'.$s['platform']) !!}</a></li>
+                            <li><a href="{{ $s['url'] }}" target="_blank" rel="noopener noreferrer me" aria-label="{{ __('site.social_link', ['platform' => $s['label']]) }}">{!! icon('b-'.$s['platform']) !!}</a></li>
                         @endforeach
                     </ul>
                 @endif

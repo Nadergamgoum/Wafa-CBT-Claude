@@ -146,6 +146,64 @@ if (! function_exists('media_find')) {
     }
 }
 
+if (! function_exists('art_motif')) {
+    /**
+     * Visual motif of a generated illustration. The hero, "-detail" and "-card" variants of a service share
+     * one motif (e.g. the medical shield), and a few other illustrations reuse a motif too.
+     */
+    function art_motif(?string $name): string
+    {
+        $name = preg_replace('/-(card|detail)$/', '', preg_replace('/[^a-z0-9_-]/', '', (string) $name));
+
+        return [
+            'cat-insurance' => 'medical', 'insight-3' => 'medical',
+            'cat-people' => 'hr', 'beyond' => 'hr', 'people' => 'hr', 'program-2' => 'hr',
+            'cat-learning' => 'training', 'program-1' => 'training',
+            'insight-2' => 'business_coaching', 'program-3' => 'business_coaching',
+            'program-4' => 'executive_coaching', 'about' => 'home-hero',
+        ][$name] ?? $name;
+    }
+}
+
+if (! function_exists('post_art')) {
+    /** Fallback illustration for an insight without a photo: chosen by topic, alternating within a topic so neighbouring cards differ. */
+    function post_art(\App\Models\Post $post): string
+    {
+        $sets = ['medical-insurance' => ['insight-3', 'insight-1'], 'hr-organization' => ['hr-card', 'od-card'], 'learning-leadership' => ['insight-2', 'training-card']];
+        $set = $sets[$post->category?->slug] ?? ['insight-1', 'insight-2', 'insight-3'];
+
+        return art($set[$post->id % count($set)]);
+    }
+}
+
+if (! function_exists('art_seen')) {
+    /** Records that an illustration motif is already shown on the current page. */
+    function art_seen(?string $name): void
+    {
+        if ($name) {
+            $seen = request()->attributes->get('art_seen', []);
+            $seen[art_motif($name)] = true;
+            request()->attributes->set('art_seen', $seen);
+        }
+    }
+}
+
+if (! function_exists('art_unique')) {
+    /**
+     * URL of a fallback illustration for a large section image — or null when the page already shows the
+     * same motif (e.g. a service hero followed by a section with the same drawing), so it is not repeated.
+     */
+    function art_unique(?string $name): ?string
+    {
+        if (! $name || isset(request()->attributes->get('art_seen', [])[art_motif($name)])) {
+            return null;
+        }
+        art_seen($name);
+
+        return art($name);
+    }
+}
+
 if (! function_exists('art')) {
     /** URL of a built-in illustration in public/images/art. */
     function art(?string $name, string $default = 'abstract'): string

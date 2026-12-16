@@ -4,6 +4,8 @@
 @php
     $variant = array_key_exists($service->hero_variant, \App\Models\Service::HERO_VARIANTS) ? $service->hero_variant : 'layered';
     $sections = collect($service->sections ?? [])->filter(fn ($s) => ($s['data']['visible'] ?? true));
+    // The hero illustration's motif is not repeated by later section illustrations on this page.
+    if (! $service->heroImage) { art_seen($service->illustration ?: $service->family); }
 @endphp
 <div class="svc svc--{{ $service->family }}" data-accent="{{ $service->accent ?: 'teal' }}">
     @include('heroes.'.$variant, ['service' => $service, 'hero' => $service->hero ?? [], 'crumbs' => $seo->breadcrumbs])

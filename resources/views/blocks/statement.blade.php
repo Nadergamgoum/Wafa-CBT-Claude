@@ -1,5 +1,9 @@
-@php $img = media_find($b['image'] ?? null); $items = $b['items'] ?? []; $bg = $b['background'] ?? 'ivory'; @endphp
-<section class="section stmt {{ $bg === 'dark' ? 'on-dark' : 'bg-'.$bg }}" id="{{ $bid }}" aria-labelledby="{{ $bid }}-title">
+@php
+    $img = media_find($b['image'] ?? null); $items = $b['items'] ?? []; $bg = $b['background'] ?? 'ivory';
+    $fallback = $img ? null : art_unique($b['art'] ?? 'life-detail');
+    $hasMedia = $img || $fallback;
+@endphp
+<section class="section stmt {{ $hasMedia ? '' : 'stmt--text' }} {{ $bg === 'dark' ? 'on-dark' : 'bg-'.$bg }}" id="{{ $bid }}" aria-labelledby="{{ $bid }}-title">
     <div class="container">
         <div class="stmt__top">
             <div>
@@ -9,7 +13,7 @@
             <blockquote class="stmt__quote"><p>{{ t($b['statement'] ?? null) }}</p></blockquote>
         </div>
         <div class="stmt__grid">
-            <div class="frame frame--3x2 stmt__media">@include('components.media', ['media' => $img, 'fallback' => art($b['art'] ?? 'life-detail'), 'sizes' => '(min-width:1024px) 40vw, 100vw'])</div>
+            @if ($hasMedia)<div class="frame frame--3x2 stmt__media">@include('components.media', ['media' => $img, 'fallback' => $fallback, 'sizes' => '(min-width:1024px) 40vw, 100vw'])</div>@endif
             <ul class="stmt__points">
                 @foreach ($items as $it)
                     <li class="reveal">

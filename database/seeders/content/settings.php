@@ -74,8 +74,9 @@ return [
         'label_phone' => tx('', ''), 'label_whatsapp' => tx('', ''), 'label_consult' => tx('', ''), 'label_email' => tx('', ''),
     ],
     'social' => [
-        'items' => collect(['linkedin', 'facebook', 'instagram', 'x', 'youtube', 'tiktok', 'telegram', 'snapchat', 'threads', 'whatsapp'])
-            ->map(fn ($p) => ['platform' => $p, 'url' => '', 'enabled' => false])->all(),
+        // Empty until the client adds the real profile links in Admin → Site settings → Social media (blank = hidden).
+        'items' => collect(['facebook', 'instagram', 'linkedin', 'youtube', 'x', 'tiktok', 'telegram', 'snapchat', 'threads', 'whatsapp'])
+            ->map(fn ($p) => ['platform' => $p, 'url' => '', 'enabled' => true])->all(),
     ],
     'analytics' => [
         'first_party' => true,

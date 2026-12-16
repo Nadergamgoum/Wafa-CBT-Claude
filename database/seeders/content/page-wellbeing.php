@@ -9,7 +9,7 @@
 $photos = array_values(array_filter([
     M('eng-2') ? ['image' => M('eng-2'), 'caption' => tx('A structured participation game', 'لعبة مشاركة منظّمة')] : null,
     M('eng-4') ? ['image' => M('eng-4'), 'caption' => tx('Healthy competition between teams', 'منافسة صحية بين الفرق')] : null,
-    M('eng-3') ? ['image' => M('eng-3'), 'caption' => tx('A time-based team challenge', 'تحدٍّ جماعي محدد بوقت')] : null,
+    M('eng-r') ? ['image' => M('eng-r'), 'caption' => tx('Unrolling a long paper strip together', 'فرد شريط ورقي طويل معًا')] : null,
     M('eng-6') ? ['image' => M('eng-6'), 'caption' => tx('Celebrating a completed challenge', 'الاحتفال بإنجاز أحد التحديات')] : null,
 ]));
 
@@ -53,7 +53,7 @@ return [
             'items' => [
                 [
                     'enabled' => true, 'anchor' => 'wellbeing-days', 'icon' => 'calendar-days', 'art' => 'wb-events',
-                    'image' => M('eng-1'),
+                    'image' => M('eng-5'), // not the engagement cover photo, which already appears on this page's engagement card
                     'title' => tx('Wellbeing Days & Corporate Events', 'أيام الرفاه والفعاليات المؤسسية'),
                     'summary' => tx('Dedicated days and corporate events that bring teams together around wellbeing, participation and shared experiences.', 'أيام وفعاليات مؤسسية مخصّصة تجمع الفرق حول الرفاه والمشاركة والتجارب المشتركة.'),
                     'points_title' => tx('What it can include', 'ما يمكن أن يتضمّنه'),

@@ -19,7 +19,7 @@
                 @if ($post->updated_at && $post->published_at && $post->updated_at->gt($post->published_at->copy()->addDay())) · {{ __('site.updated') }} {{ $post->updated_at->translatedFormat('j F Y') }}@endif</p>
         </div>
         <div class="container article__cover">
-            <div class="frame frame--16x9">@include('components.media', ['media' => $post->image, 'fallback' => art('insight-'.(($post->id % 3) + 1)), 'eager' => true, 'sizes' => '(min-width:1280px) 1200px, 100vw'])</div>
+            <div class="frame frame--16x9">@include('components.media', ['media' => $post->image, 'fallback' => post_art($post), 'eager' => true, 'sizes' => '(min-width:1280px) 1200px, 100vw'])</div>
         </div>
     </header>
     <div class="container article__grid">
@@ -51,7 +51,7 @@
             <ul class="rail__track" data-rail-track tabindex="0" aria-label="{{ __('site.related_articles') }}">
                 @foreach ($related as $r)
                     <li><article class="card post-card">
-                        <div class="card__media">@include('components.media', ['media' => $r->image, 'fallback' => art('insight-'.(($r->id % 3) + 1)), 'alt' => '', 'sizes' => '(min-width:1024px) 30vw, 80vw'])</div>
+                        <div class="card__media">@include('components.media', ['media' => $r->image, 'fallback' => post_art($r), 'alt' => '', 'sizes' => '(min-width:1024px) 30vw, 80vw'])</div>
                         <div class="card__body"><p class="card__meta">@if($r->category)<span>{{ t($r->category->name) }}</span>@endif<span>{{ __('site.min_read', ['n' => $r->readingMinutes()]) }}</span></p><h3 class="card__title"><a href="{{ $r->url() }}">{{ t($r->title) }}</a></h3></div>
                     </article></li>
                 @endforeach

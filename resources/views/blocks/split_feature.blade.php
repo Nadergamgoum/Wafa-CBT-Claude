@@ -3,8 +3,11 @@
     $side = $b['image_side'] ?? 'end';
     $bg = $b['background'] ?? 'white';
     $points = lines($b['points'] ?? null);
+    // Without a CMS image, a generated illustration is shown only if this page has not shown the same motif yet.
+    $fallback = $img ? null : art_unique($b['art'] ?? 'people');
+    $hasMedia = $img || $fallback;
 @endphp
-<section class="section split {{ $bg === 'dark' ? 'on-dark' : 'bg-'.$bg }} split--img-{{ $side }}" id="{{ $bid }}" aria-labelledby="{{ $bid }}-title">
+<section class="section split {{ $bg === 'dark' ? 'on-dark' : 'bg-'.$bg }} split--img-{{ $side }} {{ $hasMedia ? '' : 'split--text' }}" id="{{ $bid }}" aria-labelledby="{{ $bid }}-title">
     <div class="container split__grid">
         <div class="split__copy">
             @include('partials.shead', ['b' => $b])
@@ -12,8 +15,9 @@
             @if ($points)<ul class="checks split__points">@foreach ($points as $p)<li>{{ $p }}</li>@endforeach</ul>@endif
             @include('partials.cta', ['b' => $b, 'light' => $bg === 'dark'])
         </div>
+        @if ($hasMedia || t($b['aside_title'] ?? null))
         <div class="split__media">
-            <div class="frame frame--4x5 frame--m-16x9">@include('components.media', ['media' => $img, 'fallback' => art($b['art'] ?? 'people'), 'sizes' => '(min-width:1024px) 44vw, 100vw'])</div>
+            @if ($hasMedia)<div class="frame frame--4x3 frame--m-16x9">@include('components.media', ['media' => $img, 'fallback' => $fallback, 'sizes' => '(min-width:1024px) 36vw, 100vw'])</div>@endif
             @if ($at = t($b['aside_title'] ?? null))
                 <div class="split__aside">
                     <strong>{{ $at }}</strong>
@@ -21,5 +25,6 @@
                 </div>
             @endif
         </div>
+        @endif
     </div>
 </section>

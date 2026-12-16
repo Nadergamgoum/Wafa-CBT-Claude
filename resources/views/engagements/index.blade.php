@@ -6,8 +6,8 @@
     'intro' => $page ? t($page->intro) : null,
     'crumbs' => $seo->breadcrumbs,
     'eyebrow' => __('site.learning_leadership'),
-    'image' => $page?->heroImage ?? $engagements->first()?->image,
-    'art' => 'training',
+    // No automatic photo here: the engagement cards below already show each cover photo.
+    'image' => $page?->heroImage,
 ])
 <section class="section engidx" data-accent="teal">
     <div class="container">

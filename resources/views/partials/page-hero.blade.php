@@ -1,5 +1,5 @@
 {{-- Standard inner-page hero. Params: title, intro, crumbs, image (?Media), art, eyebrow, tone --}}
-@php $tone = $tone ?? 'ivory'; @endphp
+@php $tone = $tone ?? 'ivory'; if (empty($image) && ! empty($art)) { art_seen($art); } @endphp
 <section class="phero phero--{{ $tone }} {{ $tone === 'dark' ? 'on-dark' : '' }}">
     <div class="container phero__grid {{ ! empty($art) || ! empty($image) ? 'has-media' : '' }}">
         <div class="phero__copy">

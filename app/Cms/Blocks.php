@@ -31,7 +31,9 @@ class Blocks
             'hero_home' => ['Homepage hero', 'home', $head + $cta + $cta2 + [
                 'image' => 'media',
                 'chips' => ['items', ['icon' => 'icon', 'label' => 't', 'text' => 't']],
-                'note' => 't',
+                'note' => 't', 'note_link' => 'link',
+                // Who WAFA is: shown as a compact panel beside the intro (replaces the illustration when filled in).
+                'mission_title' => 't', 'mission' => 'ta', 'vision_title' => 't', 'vision' => 'ta', 'value_title' => 't', 'value' => 'ta',
             ]],
             'service_categories' => ['Service categories overview (homepage, flagship first)', 'home', $head + [
                 'featured_badge' => 't', 'featured_title' => 't', 'featured_text' => 'ta',

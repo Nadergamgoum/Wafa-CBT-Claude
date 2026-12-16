@@ -5,13 +5,15 @@
     $e = $engagement;
     $highlights = lines($e->highlights);
     $cover = $e->image ?? $gallery->first()['media'] ?? null;
+    // The cover photo is not shown twice: when it is part of the gallery, the hero stays text-only.
+    $showCover = $cover && ! $gallery->contains(fn ($g) => $g['media']->id === $cover->id);
     $client = $e->publicClientName();
     $ctaLabel = t($e->cta_label) ?: __('site.talk_to_experts');
     $ctaLink = link_url($e->cta_link ?: '/contact#contact-form');
 @endphp
 <div data-accent="teal">
 <section class="phero phero--ivory eng-hero">
-    <div class="container phero__grid has-media">
+    <div class="container phero__grid {{ $showCover ? 'has-media' : '' }}">
         <div class="phero__copy">
             @include('partials.crumbs', ['crumbs' => $seo->breadcrumbs])
             <p class="eyebrow">{{ __('site.engagements') }}</p>
@@ -28,7 +30,7 @@
                 @if ($gallery->isNotEmpty())<a class="btn btn--ghost" href="#gallery">{!! icon('images') !!} {{ __('site.gallery') }}</a>@endif
             </div>
         </div>
-        <div class="phero__media frame">@include('components.media', ['media' => $cover, 'fallback' => art('training'), 'eager' => true, 'sizes' => '(min-width:1024px) 40vw, 100vw'])</div>
+        @if ($showCover)<div class="phero__media frame">@include('components.media', ['media' => $cover, 'eager' => true, 'sizes' => '(min-width:1024px) 40vw, 100vw'])</div>@endif
     </div>
 </section>
 
@@ -50,7 +52,7 @@
 <section class="section bg-mist" id="gallery" aria-labelledby="gallery-title">
     <div class="container">
         <div class="shead"><h2 class="h2" id="gallery-title">{{ __('site.gallery') }}</h2></div>
-        @include('partials.gallery', ['items' => $gallery, 'gid' => 'eng-'.$e->id])
+        @include('partials.gallery', ['items' => $gallery, 'gid' => 'eng-'.$e->id, 'layout' => 'masonry'])
     </div>
 </section>
 @endif

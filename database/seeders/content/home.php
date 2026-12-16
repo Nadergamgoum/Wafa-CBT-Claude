@@ -27,13 +27,30 @@ return [
             'eyebrow' => tx('Consulting, Brokerage, & Training', 'الاستشارات والوساطة التأمينية والتدريب'),
             'title' => tx("Protecting People.\n*Strengthening Businesses.*", "نحمي الأفراد.\n*ونمكّن المؤسسات.*"),
             'lead' => tx(
-                'Corporate medical insurance is at the core of what we do — supported by insurance brokerage, HR consulting, training and coaching for your people.',
-                'التأمين الطبي للشركات في صميم عملنا، تدعمه خدمات الوساطة التأمينية واستشارات الموارد البشرية والتدريب والكوتشينغ لموظفيك.'
+                'WAFA is a professional consultancy firm specializing in insurance brokerage and corporate medical insurance management, HR consulting, training and coaching — built on trust, collaboration and innovation.',
+                'WAFA مؤسسة استشارية متخصصة في الوساطة التأمينية وإدارة التأمين الطبي للشركات واستشارات الموارد البشرية والتدريب والكوتشينغ، وتقوم على الثقة والتعاون والابتكار.'
             ),
-            'cta_label' => tx('Request a medical insurance consultation', 'اطلب استشارة في التأمين الطبي'),
-            'cta_link' => '/contact?service=medical#contact-form',
-            'cta2_label' => tx('Explore our solutions', 'اكتشف حلولنا'),
-            'cta2_link' => '#solutions',
+            'cta_label' => tx('About WAFA', 'تعرّف على WAFA'),
+            'cta_link' => '/about',
+            'cta2_label' => tx('Request a medical insurance consultation', 'اطلب استشارة في التأمين الطبي'),
+            'cta2_link' => '/contact?service=medical#contact-form',
+            'note' => tx('Corporate medical insurance — our flagship service', 'التأمين الطبي للشركات — خدمتنا الرئيسية'),
+            'note_link' => '/insurance/medical-insurance',
+            'mission_title' => tx('Our mission', 'رسالتنا'),
+            'mission' => tx(
+                'Trusted, innovative solutions in insurance brokerage, HR consultancy and professional training that empower organizations and individuals.',
+                'حلول موثوقة ومبتكرة في الوساطة التأمينية واستشارات الموارد البشرية والتدريب المهني، تمكّن المؤسسات والأفراد.'
+            ),
+            'vision_title' => tx('Our vision', 'رؤيتنا'),
+            'vision' => tx(
+                'To be the most trusted and innovative partner in Egypt connecting insurance, human resources and training.',
+                'أن نكون الشريك الأكثر ثقة وابتكارًا في مصر، الذي يربط بين التأمين والموارد البشرية والتدريب.'
+            ),
+            'value_title' => tx('What you gain', 'ما تحصل عليه'),
+            'value' => tx(
+                'Organizations gain one partner for medical insurance, HR and development; employees gain dependable cover and room to grow.',
+                'تحصل المؤسسات على شريك واحد للتأمين الطبي والموارد البشرية والتطوير، ويحصل الموظفون على تغطية يُعتمد عليها وفرص للنمو.'
+            ),
             'art' => 'home-hero',
             'chips' => [
                 ['icon' => 'heart-pulse', 'label' => tx('Corporate medical insurance', 'التأمين الطبي للشركات'), 'text' => tx('Structured, placed and managed', 'هيكلة وترتيب وإدارة')],

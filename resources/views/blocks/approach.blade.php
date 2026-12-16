@@ -1,10 +1,17 @@
-@php $img = media_find($b['image'] ?? null); $items = $b['items'] ?? []; $bg = $b['background'] ?? 'white'; @endphp
-<section class="section appr {{ 'bg-'.$bg }}" id="{{ $bid }}" aria-labelledby="{{ $bid }}-title">
+@php
+    $img = media_find($b['image'] ?? null) ?? ($ctx?->secondaryImage ?? null); $items = $b['items'] ?? []; $bg = $b['background'] ?? 'white';
+    // Without a CMS image, the illustration is shown only if this page has not shown the same motif yet.
+    $fallback = $img ? null : art_unique($b['art'] ?? (($ctx?->family ?? 'medical').'-detail'));
+    $hasMedia = $img || $fallback;
+@endphp
+<section class="section appr {{ 'bg-'.$bg }} {{ $hasMedia ? '' : 'appr--text' }}" id="{{ $bid }}" aria-labelledby="{{ $bid }}-title">
     <div class="container appr__grid">
+        @if ($hasMedia)
         <div class="appr__media">
-            <div class="frame frame--4x5 frame--m-16x9">@include('components.media', ['media' => $img ?? ($ctx?->secondaryImage ?? null), 'fallback' => art($b['art'] ?? (($ctx?->family ?? 'medical').'-detail')), 'sizes' => '(min-width:1024px) 40vw, 100vw'])</div>
+            <div class="frame frame--4x3 frame--m-16x9">@include('components.media', ['media' => $img, 'fallback' => $fallback, 'sizes' => '(min-width:1024px) 36vw, 100vw'])</div>
             <div class="appr__badge" aria-hidden="true">{!! icon('stethoscope') !!}</div>
         </div>
+        @endif
         <div class="appr__copy">
             @include('partials.shead', ['b' => $b])
             @if ($body = t($b['body'] ?? null))<p class="appr__body">{{ $body }}</p>@endif

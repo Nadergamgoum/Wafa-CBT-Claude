@@ -7,7 +7,7 @@
     <div class="container">
         <div class="cta__panel {{ $layout === 'soft' ? '' : 'on-dark' }}">
             @if ($layout === 'image')
-                <div class="cta__bg" aria-hidden="true">@include('components.media', ['media' => $img, 'fallback' => art($b['art'] ?? 'cta'), 'alt' => '', 'sizes' => '100vw'])</div>
+                <div class="cta__bg" aria-hidden="true">@include('components.media', ['media' => $img, 'fallback' => art_unique($b['art'] ?? 'cta') ?? art('cta'), 'alt' => '', 'sizes' => '100vw'])</div>
             @endif
             <div class="cta__deco" aria-hidden="true"></div>
             <div class="cta__content">

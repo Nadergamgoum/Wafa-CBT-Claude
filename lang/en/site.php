@@ -68,6 +68,7 @@ return [
     'programs_available' => '{1} program available|[2,*] programs available',
     'company' => 'Company',
     'follow_us' => 'Follow us',
+    'social_link' => 'WAFA on :platform (opens in a new tab)',
     'rights' => 'All rights reserved.',
     'about_eyebrow' => 'About WAFA',
     'talk_directly' => 'Talk to us directly',

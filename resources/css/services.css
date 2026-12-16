@@ -534,3 +534,43 @@
   .exp__panel .lead { font-size: 1rem; }
 
 }
+
+/* ---------------------------------------------------------------------------
+   Client revisions (Dec 2026): illustrations support the content instead of dominating it.
+   Section images are capped in size; a section whose illustration would repeat the page's
+   hero motif renders as text only (split--text / appr--text / stmt--text).
+   --------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .split__grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(40px, 5vw, 72px); }
+  .split--img-start .split__grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .split__media { justify-self: center; inline-size: 100%; max-inline-size: 460px; }
+  .appr__grid { grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: clamp(40px, 5vw, 72px); }
+  .appr__media { justify-self: center; inline-size: 100%; max-inline-size: 420px; }
+  .stmt__grid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .stmt__media { max-block-size: 360px; }
+  .phero__grid.has-media { grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); }
+  .phero__media { max-block-size: 340px; justify-self: center; inline-size: 100%; max-inline-size: 460px; }
+  .shero--layered .shero__frame, .shero--learning .shero__frame, .shero--growth .shero__frame { max-block-size: 440px; inline-size: 100%; }
+  .shero__arch { max-block-size: 460px; }
+  .shero__wide { max-block-size: 380px; }
+  .shero__band { aspect-ratio: 21 / 6; max-block-size: 340px; }
+  .shero--overlay { min-block-size: clamp(420px, 54vh, 540px); }
+}
+/* Text-only variants (no repeated illustration) */
+.split--text .split__grid { grid-template-columns: 1fr; max-inline-size: 880px; }
+.appr--text .appr__grid { grid-template-columns: 1fr; }
+@media (min-width: 900px) {
+  .split--text .split__points { grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .appr--text .appr__copy { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px 64px; align-items: start; }
+  .appr--text .appr__copy > .shead, .appr--text .appr__body { grid-column: 1; }
+  .appr--text .appr__steps { grid-column: 2; grid-row: 1 / span 2; }
+  .stmt--text .stmt__grid { grid-template-columns: 1fr; }
+  .stmt--text .stmt__points { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); column-gap: 40px; }
+}
+@media (max-width: 767.98px) {
+  /* Compact, cropped media on phones so the next heading and text stay in view. */
+  .split__media .frame, .appr__media .frame, .stmt__media { aspect-ratio: 16 / 8; max-block-size: 200px; }
+  .phero__media { max-block-size: 180px; }
+  .shero--overlay { padding-block: 40px 28px; }
+  .appr__badge { display: none; }
+}

@@ -13,8 +13,7 @@
         'intro' => t($hero['lead'] ?? null) ?: t($category->summary),
         'eyebrow' => t($hero['eyebrow'] ?? null) ?: t($category->title),
         'crumbs' => $seo->breadcrumbs,
-        'image' => $category->image,
-        'art' => 'cat-'.$category->key,
+        'image' => $category->image, // no generated illustration: the service cards below already carry one each
     ])
 
     <section class="section catgrid" aria-label="{{ t($category->title) }}">

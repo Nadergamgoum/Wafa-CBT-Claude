@@ -1,4 +1,4 @@
-{{-- Photo gallery with an accessible lightbox. Params: items (Collection of [media => Media, caption => array]), gid, layout ('grid'|'carousel') --}}
+{{-- Photo gallery with an accessible lightbox. Params: items (Collection of [media => Media, caption => array]), gid, layout ('grid'|'carousel'|'masonry' — uncropped photos in balanced columns) --}}
 @php $layout = $layout ?? 'grid'; $total = $items->count(); @endphp
 <div class="gallery gallery--{{ $layout }}" data-gallery>
     @if ($layout === 'carousel')<div class="rail" data-rail>@endif
@@ -7,7 +7,7 @@
             @php $cap = t($g['caption'] ?? null); $alt = $g['media']->altText() ?: $cap; @endphp
             <li class="gallery__item">
                 <figure>
-                    <a class="frame frame--4x3 gallery__link" href="{{ $g['media']->url(1600) }}" data-gallery-open="{{ $gi }}"
+                    <a class="frame {{ $layout === 'masonry' ? '' : 'frame--4x3' }} gallery__link" href="{{ $g['media']->url(1600) }}" data-gallery-open="{{ $gi }}"
                        data-full="{{ $g['media']->url(1600) }}" data-alt="{{ $alt }}" data-caption="{{ $cap }}"
                        aria-label="{{ __('site.open_photo', ['n' => $gi + 1, 'total' => $total]) }}">
                         @include('components.media', ['media' => $g['media'], 'alt' => $alt, 'sizes' => '(min-width:1100px) 380px, (min-width:700px) 46vw, 90vw', 'widths' => 960])

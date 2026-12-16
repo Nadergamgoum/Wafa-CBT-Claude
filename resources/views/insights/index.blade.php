@@ -25,7 +25,7 @@
                 @foreach ($posts as $pi => $post)
                     <li class="{{ $pi === 0 && $posts->currentPage() === 1 ? 'is-lead' : '' }}">
                         <article class="card post-card">
-                            <div class="card__media">@include('components.media', ['media' => $post->image, 'fallback' => art('insight-'.(($post->id % 3) + 1)), 'alt' => '', 'sizes' => $pi === 0 ? '(min-width:1024px) 60vw, 100vw' : '(min-width:1024px) 30vw, 100vw', 'eager' => $pi === 0])</div>
+                            <div class="card__media">@include('components.media', ['media' => $post->image, 'fallback' => post_art($post), 'alt' => '', 'sizes' => $pi === 0 ? '(min-width:1024px) 60vw, 100vw' : '(min-width:1024px) 30vw, 100vw', 'eager' => $pi === 0])</div>
                             <div class="card__body">
                                 <p class="card__meta">@if($post->category)<span class="pill">{{ t($post->category->name) }}</span>@endif<span>{{ $post->published_at?->translatedFormat('j F Y') }}</span><span>{{ __('site.min_read', ['n' => $post->readingMinutes()]) }}</span></p>
                                 <h2 class="card__title"><a href="{{ $post->url() }}">{{ t($post->title) }}</a></h2>

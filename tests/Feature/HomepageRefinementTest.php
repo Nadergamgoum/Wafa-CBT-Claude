@@ -23,7 +23,7 @@ class HomepageRefinementTest extends TestCase
         foreach (['/' => 'en', '/ar' => 'ar'] as $url => $locale) {
             $html = $this->get($url)->assertOk()->getContent();
             $positions = [];
-            foreach (['class="hhero"', 'id="solutions"', 'id="medical-insurance"', 'id="why-wafa"', 'id="how-we-work"', 'id="services"', 'id="faq"', 'cta--contact'] as $marker) {
+            foreach (['class="hhero', 'id="solutions"', 'id="medical-insurance"', 'id="why-wafa"', 'id="how-we-work"', 'id="services"', 'id="faq"', 'cta--contact'] as $marker) {
                 $pos = strpos($html, $marker);
                 $this->assertNotFalse($pos, "$marker missing on $url");
                 $positions[] = $pos;

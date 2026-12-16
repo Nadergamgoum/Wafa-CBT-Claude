@@ -68,6 +68,7 @@ return [
     'programs_available' => '{1} برنامج متاح|{2} برنامجان متاحان|[3,10] برامج متاحة|[11,*] برنامجًا متاحًا',
     'company' => 'الشركة',
     'follow_us' => 'تابعنا',
+    'social_link' => 'WAFA على :platform (يفتح في علامة تبويب جديدة)',
     'rights' => 'جميع الحقوق محفوظة.',
     'about_eyebrow' => 'عن WAFA',
     'talk_directly' => 'تواصل معنا مباشرة',

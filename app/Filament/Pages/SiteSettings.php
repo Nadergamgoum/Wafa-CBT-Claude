@@ -137,11 +137,12 @@ class SiteSettings extends Page
                     ]),
                 ]),
                 Tab::make('Social media')->icon('heroicon-o-share')->schema([
-                    Repeater::make('social.items')->label('Social profiles')->helperText('Only enabled profiles with a link are shown. Drag to reorder.')
+                    Repeater::make('social.items')->label('Social profiles')->helperText('Paste the full profile address (starting with https://). Profiles left blank are hidden; switch “Show in footer” off to hide one temporarily. Drag to reorder.')
                         ->schema([
                             Select::make('platform')->options(Contact::SOCIAL_PLATFORMS)->required()->native(false),
-                            TextInput::make('url')->label('Profile URL')->url()->maxLength(255)->rule('starts_with:https://'),
-                            Toggle::make('enabled')->inline(false),
+                            TextInput::make('url')->label('Profile URL')->url()->maxLength(255)->rule('starts_with:https://')
+                                ->placeholder('https://')->validationMessages(['starts_with' => 'Use the full secure address, starting with https://']),
+                            Toggle::make('enabled')->label('Show in footer')->default(true)->inline(false),
                         ])->columns(3)->reorderableWithDragAndDrop()->reorderableWithButtons()->collapsible()
                         ->itemLabel(fn (array $state) => (Contact::SOCIAL_PLATFORMS[$state['platform'] ?? ''] ?? 'Profile').(($state['enabled'] ?? false) && filled($state['url'] ?? null) ? ' — visible' : ' — hidden'))
                         ->addActionLabel('Add profile')->columnSpanFull(),
