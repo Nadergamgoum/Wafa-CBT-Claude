@@ -11,6 +11,7 @@ Handover set, written on 17 Dec 2026 against the code at the production release
 | [ENVIRONMENT-REFERENCE.md](ENVIRONMENT-REFERENCE.md) | Every `.env` variable, what it does and safe values (no secrets) |
 | [FUTURE-CHANGE-GUIDE.md](FUTURE-CHANGE-GUIDE.md) | Adding pages, services, images and features without breaking things |
 | [RELEASE-HISTORY.md](RELEASE-HISTORY.md) | What was released, when, from which commit |
+| [FINAL-ACCEPTANCE.md](FINAL-ACCEPTANCE.md) | Closure record: checks passed, backup, housekeeping, optional future maintenance |
 
 Older documents in `docs/` remain as historical records. `docs/PROJECT-OVERVIEW.md` describes the
 October 2026 build (old palette, earlier homepage) and is partly outdated; where it disagrees with

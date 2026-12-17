@@ -98,6 +98,7 @@ Releases that need new Composer packages cannot be shipped as patches: build a f
 | `patch-2026121*-*/` | Earlier patch backups (Stage2 and Production) |
 | `media-removed-202612162007…2014-stage2…tgz` | 8 identical copies from repeated Stage2 runs (kept; may be pruned with approval) |
 | `smtp-feature-*`, `2026-12-launch/` | Dec 11 go-live and SMTP-feature backups (kept) |
+| `test-enquiries-removed-20261217-<site>.json` | Private export of the test enquiries removed on 17 Dec |
 
 Hostinger also keeps its own automatic backups (hPanel → Files → Backups), including databases.
 
@@ -156,6 +157,8 @@ Check `/`, `/ar`, a service page, `/contact` (send a test enquiry only if needed
 | `audit.run.sh` + `server-audit.php` | File permissions, public_html exposure, backups, leftovers, app config, migrations, users/leads (masked), media integrity, mail/social status, log summary. Prints no secret values. |
 | `digest.run.sh` + `content-digest.php` | Per-record hash of CMS content to compare Stage2 and Production |
 | `maintenance.run.sh` | **Writes**: the one-off Dec 16 handover backup + cleanup (already run; lock file prevents re-runs) |
+| `lead-review.run.sh` | Lists stored enquiries with masked email/phone (to verify test records) |
+| `remove-test-enquiries.run.sh` | **Writes**: one-off 17 Dec removal of three verified test enquiries (already run; re-runs are no-ops) |
 
 ## 8. Optional: scheduler
 

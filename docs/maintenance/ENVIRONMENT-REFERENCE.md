@@ -83,10 +83,38 @@ After editing `.env` on the server, run `php artisan optimize:clear && php artis
 - `INSTALL_TOKEN` absent.
 - No secrets in Git: `.env` is git-ignored; only `.env.example` (empty secrets) is committed.
 
-## Known risk: shared `APP_KEY`
+## Known risk: shared `APP_KEY` (accepted at handover, not rotated)
 
-Stage2 was created from Production and uses the **same `APP_KEY`**. Anything encrypted on one site
-can be decrypted on the other, and a leak of Stage2's `.env` would also expose Production's key.
-Recommended (low urgency, Stage2 only): generate a new key **on Stage2 only**, then re-enter the
-Stage2 SMTP password (if one is ever set) in Stage2's Admin. All Stage2 sessions end. **Never change
-Production's key.**
+**Finding (16 Dec 2026 audit):** Stage2 was created from Production and both `.env` files hold the
+**same `APP_KEY`** (identical fingerprint). Databases, URLs and indexing are separate; only the key
+is shared.
+
+**Why it matters:** the key encrypts session cookies, the SMTP password stored by Admin → Email & SMTP
+and the enquiry form's timestamp. With one shared key, anyone who obtained Stage2's `.env` (a less
+watched site) could decrypt Production's stored SMTP password from a Production database backup or
+forge Production session cookies. Today the exposure is low: both `.env` files are mode 600 outside
+`public_html` and return 403 on the web, and Stage2 stores no SMTP password.
+
+**Decision:** no rotation at handover (owner's instruction, 17 Dec 2026). **Production's key must
+never be rotated** — it would make the stored SMTP password unreadable and sign everyone out.
+
+### Safe future rotation plan — Stage2 only
+
+Do this in a quiet period; it affects only `stage2.wafa-cbt.com`.
+
+1. **Back up Stage2 first:** `~/domains/stage2.wafa-cbt.com/wafa-app/.env` (copy to a private
+   `~/backups/stage2-env-<date>/`, mode 600) and a Stage2 database export.
+2. **Confirm the target:** open `~/domains/stage2.wafa-cbt.com/wafa-app/.env` and check
+   `APP_URL=https://stage2.wafa-cbt.com`. Never run the next step in `~/domains/wafa-cbt.com`.
+3. **Generate the new key on Stage2:** in `~/domains/stage2.wafa-cbt.com/wafa-app` run
+   `php artisan key:generate --force` (it rewrites only this site's `.env`). Optionally keep the old
+   key for a short grace period with `APP_PREVIOUS_KEYS=<old key>` in Stage2's `.env` (Laravel then
+   still decrypts old values), and remove that line afterwards.
+4. `php artisan optimize:clear && php artisan optimize` (Stage2).
+5. **Effects to expect:** Stage2 users are signed out; any Stage2 SMTP password saved in Admin must be
+   entered again (none is saved at handover); an enquiry form that was open during the switch must be
+   reloaded once.
+6. **Verify:** compare fingerprints without printing keys —
+   `grep '^APP_KEY=' .env | sha256sum | cut -c1-8` on each site — they must now differ. Check
+   Stage2 `/`, `/ar`, `/admin` login and Production `/admin` login (unchanged).
+7. Never paste either key into chat, tickets, Git or documentation.

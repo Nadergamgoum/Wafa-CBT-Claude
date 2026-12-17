@@ -34,7 +34,8 @@ locally; GitHub Actions green on PHP 8.3/8.4/8.5.
 | 16 Dec 2026 | **Cumulative Production release** of everything since 12 Dec (UX refinement + fix, mobile pass, final revisions), migrations `2026_12_13` and `2026_12_16` on Production's own database | zip `c6709d9`, launcher `2a0ce06` | Production 20:41 (backup `patch-20261216-204102-wafa-cbt.com/` incl. database, `media-removed-20261216-204102-wafa-cbt.com.tgz`) |
 | 16 Dec 2026 | CI fixed (assets built before tests, runs on every push); handover regression tests | `70f6cc6` | repository only |
 | 16 Dec 2026 | Read-only audit/digest tools; one-off handover maintenance (full Production backup `full-20261216-215902-wafa-cbt.com/`, removal of 5,078 leftover deploy work folders and handover test enquiries) | `9a7283d`, `ebc5c2b`, `9723f68`, `259201f`, `61af7d7` | server maintenance only |
-| 17 Dec 2026 | Maintenance documentation (`docs/maintenance/`) | this commit | repository only |
+| 17 Dec 2026 | Maintenance documentation (`docs/maintenance/`) | `1ddf437` | repository only |
+| 17 Dec 2026 | Housekeeping: verified test enquiries removed (Production #7, Stage2 #1 and #2; rows exported privately first); APP_KEY rotation plan documented; final acceptance record | `406d25f`, `8b31e0d`, closure commit | server data clean-up only, no code deployed |
 
 ## How to add an entry
 
