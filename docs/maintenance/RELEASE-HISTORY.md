@@ -1,0 +1,42 @@
+# Release history
+
+Times are UTC. Commits are on `claude/nice-ramanujan-x7k9vz` in `Nadergamgoum/Wafa-CBT-Claude`.
+Server backup folders named below are in `~/backups/` on the Hostinger account.
+
+## Current state (17 Dec 2026)
+
+| | Production `wafa-cbt.com` | Stage2 `stage2.wafa-cbt.com` |
+|---|---|---|
+| Application code | Cumulative release zip from **`c6709d9`** (launcher `2a0ce06`), deployed 16 Dec 20:41 = code of **`01730b2`** | Final-revisions patch (`1351b1e`, launcher `a66b8db`), deployed 16 Dec 20:14 = code of **`01730b2`** |
+| Built assets | `app-nCHWNgns.css`, `app-ZNBe1Mzi.js` | identical |
+| Migrations | 7 ran, 0 pending | 7 ran, 0 pending |
+| Content | Verified identical to Stage2 by per-record digest (only redirect hit counters differ) | — |
+| Indexing | indexable | noindex (`SEO_FORCE_NOINDEX=true`) |
+
+Later commits (`70f6cc6` CI/tests, `9723f68`…`61af7d7` tools, docs) changed **no application code**
+on the server; they add tests, CI, read-only audit tools and documentation.
+
+**Tested release:** `01730b2` application code + tests at `70f6cc6` — 88 tests / 845 assertions pass
+locally; GitHub Actions green on PHP 8.3/8.4/8.5.
+
+## Releases
+
+| Date | What | Commits | Where |
+|---|---|---|---|
+| 17 Oct 2026 | Initial build: Laravel 13 site, Filament CMS, bilingual content, design system, deployment tooling; reconciliation with verified WAFA facts | `c5c7e6a`, `5ad53cd`, `7f1d822`, `4baf6fc`, `1ee86a1` | Stage2 |
+| 11 Dec 2026 | December client revisions (Learning, Growth & Wellbeing; Employee Wellbeing; print-ready logo) | `f43d190`, `485d5d7`, build `f688a80` | Stage2, then **Production go-live** (replaces the WordPress site; backup `2026-12-launch/`) |
+| 11 Dec 2026 | Admin **Email & SMTP** page (encrypted password, test email, safe error logging) | `8b9e684` | Stage2 19:22, Production 19:37 (backups `smtp-feature-*`) |
+| 12 Dec 2026 | New official WAFA logo and refined typography; version-stamped logo/icon URLs | `3bda4d5` (launcher `6401c4a`), `4dc0926` (launcher `3c7e88f`) | Stage2 and Production 16:25–16:33 (backups `patch-20261212-16*`) |
+| 12 Dec 2026 | UX/UI refinement: approved navy/teal palette, medical-first homepage, mobile swipe rows | `8e6472c` (package `7b2dabf`, launcher `d78922e`) | Stage2 18:37 |
+| 12 Dec 2026 | Fix: swipe rows no longer shift decorative sections sideways | `01491fb` (package `3375c7a`, launcher `278177b`); patch script fix `510dc47` | Stage2 19:16 |
+| 12 Dec 2026 | Mobile UX pass: compact Why WAFA, process stepper, tab list, insights swipe row | `a7fa044` (package `c056bd4`, launcher `8012a79`) | Stage2 20:30 |
+| 16 Dec 2026 | Client final revisions: WAFA hero introduction, unified category cards, no repeated/oversized illustrations, approved photos, social links, engagement gallery | `01730b2` (package `1351b1e` rebuilt `90622f1`, launcher `a66b8db`); notes `docs/RELEASE-2026-12-16-FINAL-REVISIONS.md` | Stage2 20:14 |
+| 16 Dec 2026 | **Cumulative Production release** of everything since 12 Dec (UX refinement + fix, mobile pass, final revisions), migrations `2026_12_13` and `2026_12_16` on Production's own database | zip `c6709d9`, launcher `2a0ce06` | Production 20:41 (backup `patch-20261216-204102-wafa-cbt.com/` incl. database, `media-removed-20261216-204102-wafa-cbt.com.tgz`) |
+| 16 Dec 2026 | CI fixed (assets built before tests, runs on every push); handover regression tests | `70f6cc6` | repository only |
+| 16 Dec 2026 | Read-only audit/digest tools; one-off handover maintenance (full Production backup `full-20261216-215902-wafa-cbt.com/`, removal of 5,078 leftover deploy work folders and handover test enquiries) | `9a7283d`, `ebc5c2b`, `9723f68`, `259201f`, `61af7d7` | server maintenance only |
+| 17 Dec 2026 | Maintenance documentation (`docs/maintenance/`) | this commit | repository only |
+
+## How to add an entry
+
+One row per deployment: date, what changed (user-visible), the code commit, the package/launcher
+commits, the site and time, and the backup folder the patch script printed.
