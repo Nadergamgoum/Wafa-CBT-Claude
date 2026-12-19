@@ -38,9 +38,12 @@ class PeriodResource extends Resource
             Select::make('client_id')->label('Client')->relationship('client', 'name')->required()->native(false),
             TextInput::make('name')->label('Policy name')->required()->maxLength(120)->placeholder('Medical policy 2026'),
             TextInput::make('policy_number')->maxLength(60),
-            DatePicker::make('starts_on')->label('Policy start (inception)')->required(),
+            DatePicker::make('starts_on')->label('Policy start (inception)')->required()
+                ->disabled(fn (?Period $record) => $record?->hasData())
+                ->helperText(fn (?Period $record) => $record?->hasData() ? 'Locked: data exists for this policy, so its insurance months cannot change. A renewal is a new policy.' : 'Insurance months run from this day (e.g. 25 Apr → Month 1 = 25 Apr – 24 May).'),
             DatePicker::make('ends_on')->label('Policy end (expiry)')->required()->afterOrEqual('starts_on')
-                ->helperText('The policy term. Consumption coverage ("Data through") is entered on each data import, not here.'),
+                ->disabled(fn (?Period $record) => $record?->hasData())
+                ->helperText('The policy term. Consumption coverage ("Data through") is entered on each data import, not here. Policies of a client may not overlap.'),
         ]);
     }
 
@@ -53,7 +56,11 @@ class PeriodResource extends Resource
             TextColumn::make('starts_on')->label('Policy start')->date('d M Y'),
             TextColumn::make('ends_on')->label('Policy expiry')->date('d M Y'),
         ])->filters([SelectFilter::make('client_id')->label('Client')->relationship('client', 'name')])
-            ->defaultSort('starts_on', 'desc')->recordActions([EditAction::make()]);
+            ->defaultSort('starts_on', 'desc')->recordActions([
+                \Filament\Actions\Action::make('months')->label('Months & workbook')->icon('heroicon-o-calendar')->color('primary')
+                    ->url(fn (Period $r) => self::getUrl('months', ['record' => $r])),
+                EditAction::make(),
+            ]);
     }
 
     public static function getPages(): array
@@ -62,6 +69,7 @@ class PeriodResource extends Resource
             'index' => Pages\ListPeriods::route('/'),
             'create' => Pages\CreatePeriod::route('/create'),
             'edit' => Pages\EditPeriod::route('/{record}/edit'),
+            'months' => Pages\PolicyMonths::route('/{record}/months'),
         ];
     }
 }

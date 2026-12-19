@@ -26,14 +26,24 @@ class ClaimFilters
     /** Filters that narrow to medical conditions (small-group suppression applies). */
     public const SENSITIVE = ['icd', 'diagnosis', 'medical_category'];
 
+    /** Fields that identify a person: filterable/searchable only with member-identity permission. */
+    public const PERSON = ['member_name', 'staff_no', 'member_no'];
+
+    /** Free-text search: field key => column. */
+    public const SEARCH = ['provider' => 'provider', 'diagnosis' => 'diagnosis', 'icd' => 'icd_code', 'sub_category' => 'sub_category',
+        'member_name' => 'member_name', 'staff_no' => 'staff_no', 'member_no' => 'member_no'];
+
     public array $values = [];
+
+    public FieldAccess $fields;
 
     public function __construct(public ClientUser $user, array $input)
     {
         $rules = ['period' => 'nullable|integer', 'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d',
             'q' => 'nullable|string|max:80', 'employee' => 'nullable|string|max:80', 'staff' => 'nullable|string|max:40',
             'min' => 'nullable|numeric|min:0|max:100000000', 'max' => 'nullable|numeric|min:0|max:100000000',
-            'emergency' => 'nullable|in:yes,no', 'chronic' => 'nullable|in:yes,no'];
+            'emergency' => 'nullable|in:yes,no', 'chronic' => 'nullable|in:yes,no',
+            'months' => 'nullable|array|max:60', 'months.*' => 'integer|min:1|max:600'];
         foreach (array_keys(self::DIMENSIONS) as $k) {
             $rules[$k] = 'nullable|string|max:190';
         }
@@ -46,6 +56,42 @@ class ClaimFilters
         if (! $user->may('member_identity')) {
             unset($this->values['employee'], $this->values['staff']);
         }
+
+        // Admin field visibility: filters on fields that are not filterable for this client are ignored.
+        $this->fields = $user->client->fields();
+        $filterable = fn (string $f) => $this->fields->allows('consumption', $f, 'filterable');
+        foreach (array_keys(self::DIMENSIONS) as $k) {
+            if (isset($this->values[$k]) && ! $filterable($k)) {
+                unset($this->values[$k]);
+            }
+        }
+        foreach (['emergency' => 'emergency', 'chronic' => 'chronic', 'employee' => 'member_name', 'staff' => 'staff_no'] as $k => $f) {
+            if (isset($this->values[$k]) && ! $filterable($f)) {
+                unset($this->values[$k]);
+            }
+        }
+
+        // Insurance months belong to one policy: without a chosen policy they apply to the latest one.
+        if (! empty($this->values['months'])) {
+            $this->values['months'] = array_values(array_unique(array_map('intval', $this->values['months'])));
+            if (! isset($this->values['period'])) {
+                $latest = Period::query()->forClient($user->client_id)->orderByDesc('starts_on')->value('id');
+                $latest ? $this->values['period'] = $latest : $this->values['months'] = [];
+            }
+        }
+        if (empty($this->values['months'])) {
+            unset($this->values['months']);
+        }
+    }
+
+    /** True when the user may filter/search on the given consumption field. */
+    public function maySearch(string $field): bool
+    {
+        if (in_array($field, self::PERSON, true) && ! $this->user->may('member_identity')) {
+            return false;
+        }
+
+        return $this->fields->allows('consumption', $field, 'searchable');
     }
 
     public static function fromRequest(Request $request): self
@@ -61,6 +107,9 @@ class ClaimFilters
 
         if (isset($f['period'])) {
             $q->where('period_id', $f['period']);
+        }
+        if (isset($f['months'])) {
+            $q->whereIn('month_index', $f['months']);
         }
         if (isset($f['from'])) {
             $q->whereDate('claim_date', '>=', $f['from']);
@@ -92,14 +141,13 @@ class ClaimFilters
         }
         if (isset($f['q'])) {
             $term = '%'.self::like($f['q']).'%';
-            $identity = $this->user->may('member_identity');
-            $q->where(function (Builder $w) use ($term, $identity) {
-                $w->where('provider', 'like', $term)->orWhere('diagnosis', 'like', $term)->orWhere('icd_code', 'like', $term)
-                    ->orWhere('sub_category', 'like', $term);
-                if ($identity) {
-                    $w->orWhere('member_name', 'like', $term)->orWhere('staff_no', 'like', $term);
+            $cols = array_values(array_filter(self::SEARCH, fn ($col, $field) => $this->maySearch($field), ARRAY_FILTER_USE_BOTH));
+            // No searchable field: the search term matches nothing rather than being silently ignored.
+            $cols ? $q->where(function (Builder $w) use ($term, $cols) {
+                foreach ($cols as $col) {
+                    $w->orWhere($col, 'like', $term);
                 }
-            });
+            }) : $q->whereRaw('1 = 0');
         }
 
         return $q;

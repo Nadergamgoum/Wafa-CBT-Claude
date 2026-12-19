@@ -8,6 +8,7 @@ use App\Models\Portal\Period;
 use App\Portal\Import\Importer;
 use BackedEnum;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
@@ -42,6 +43,8 @@ class ImportBatchResource extends Resource
     {
         $consumption = fn ($get) => $get('type') === 'consumption';
         $members = fn ($get) => $get('type') === 'members';
+        $monthBased = fn ($get) => $get('type') === 'consumption' && ! empty($get('months'));
+        $legacyDates = fn ($get) => $get('type') === 'consumption' && empty($get('months'));
 
         return $schema->columns(2)->components([
             Section::make('1. Client and data type')->columns(2)->columnSpanFull()->schema([
@@ -56,16 +59,24 @@ class ImportBatchResource extends Resource
                         ->options(fn ($get) => $get('client_id') ? Period::query()->where('client_id', $get('client_id'))->orderByDesc('starts_on')->get()
                             ->mapWithKeys(fn ($p) => [$p->id => $p->name.($p->policy_number ? ' · '.$p->policy_number : '').($p->starts_on ? ' ('.$p->starts_on->format('d M Y').' – '.$p->ends_on?->format('d M Y').')' : '')]) : [])
                         ->required($consumption)->live()
+                        ->afterStateUpdated(fn ($set) => $set('months', []))
+                        ->helperText('Create the policy first under Client portal → Insurance policies.'),
+                    Select::make('import_mode')->label('Upload type')->options(ImportBatch::MODES)->default('incremental')->required($consumption)->live(),
+                    CheckboxList::make('months')->label('Insurance month(s) in this file')->columnSpanFull()->columns(2)->bulkToggleable()
+                        ->visible(fn ($get) => $get('type') === 'consumption' && $get('period_id'))
+                        ->options(fn ($get) => self::monthOptions((int) $get('period_id')))
+                        ->live()
                         ->afterStateUpdated(function ($state, $set, $get) {
-                            $p = $state ? Period::query()->find($state) : null;
-                            if ($p && ! $get('reporting_start')) {
-                                $set('reporting_start', $p->starts_on?->toDateString());
+                            $p = $get('period_id') ? Period::query()->find($get('period_id')) : null;
+                            $span = $p ? \App\Portal\InsuranceMonths::span($p->months(), array_map('intval', (array) $state)) : null;
+                            $today = now(config('portal.timezone'))->toDateString();
+                            if ($span && $span['end']) {
+                                $set('data_through', min($span['end'], $today) >= $span['start'] ? min($span['end'], $today) : null);
                             }
                         })
-                        ->helperText('Create the policy first under Client portal → Insurance policies.'),
-                    Select::make('import_mode')->label('Upload type')->options(ImportBatch::MODES)->default('incremental')->required($consumption),
-                    DatePicker::make('reporting_start')->label('Reporting period start')->required($consumption)->native(false)->displayFormat('d M Y'),
-                    DatePicker::make('reporting_end')->label('Reporting period end')->required($consumption)->native(false)->displayFormat('d M Y')->afterOrEqual('reporting_start'),
+                        ->helperText('Each claim belongs to the insurance month of its claim date (policy anniversary months, e.g. 25 Apr – 24 May). Only lines dated in the selected months are imported; lines of other months are listed in the review, never silently moved. "Add" refuses months that are already published; "Replace" corrects only the selected months. Leave empty only for the legacy date-range import.'),
+                    DatePicker::make('reporting_start')->label('Reporting period start')->required($legacyDates)->visible($legacyDates)->native(false)->displayFormat('d M Y'),
+                    DatePicker::make('reporting_end')->label('Reporting period end')->required($legacyDates)->visible($legacyDates)->native(false)->displayFormat('d M Y')->afterOrEqual('reporting_start'),
                     DatePicker::make('data_through')->label('Consumption data through (Data Through)')->required($consumption)->native(false)->displayFormat('d M Y')
                         ->maxDate(now(config('portal.timezone'))->toDateString())
                         ->helperText('The last date this file\'s consumption covers, e.g. 15 Dec 2026. Shown to the client as "Consumption data through". Claims dated after it block publication.'),
@@ -92,6 +103,21 @@ class ImportBatchResource extends Resource
         ]);
     }
 
+    /** Policy months with their current published state, for the import form. */
+    public static function monthOptions(int $periodId): array
+    {
+        $p = $periodId ? Period::query()->find($periodId) : null;
+        if (! $p) {
+            return [];
+        }
+        $state = Importer::publishedMonths($p->client_id, $p->id);
+        $today = now(config('portal.timezone'))->toDateString();
+
+        return collect($p->months())->filter(fn ($m) => $m['start'] <= $today)->mapWithKeys(fn ($m) => [$m['index'] => 'Month '.$m['index'].' · '
+            .\Illuminate\Support\Carbon::parse($m['start'])->format('d M').' – '.\Illuminate\Support\Carbon::parse($m['end'])->format('d M Y')
+            .(isset($state[$m['index']]) && $state[$m['index']]['actual_lines'] ? ' — published ('.number_format($state[$m['index']]['actual_lines']).' lines)' : ' — not yet published')])->all();
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
@@ -104,11 +130,12 @@ class ImportBatchResource extends Resource
         return $table->columns([
             TextColumn::make('id')->label('#')->sortable(),
             TextColumn::make('client.name')->label('Client'),
-            TextColumn::make('type')->formatStateUsing(fn ($state) => ImportBatch::TYPES[$state] ?? $state),
+            TextColumn::make('type')->formatStateUsing(fn ($state) => ImportBatch::TYPES[$state] ?? ImportBatch::TYPES_INTERNAL[$state] ?? $state),
+            TextColumn::make('months')->label('Months')->state(fn (ImportBatch $r) => $r->monthList() ? 'M'.implode(', M', $r->monthList()) : null)->placeholder('—'),
             TextColumn::make('period.name')->label('Period')->placeholder('—'),
             TextColumn::make('data_through')->label('Data through / as of')->date('d M Y')
                 ->state(fn (ImportBatch $r) => $r->data_through ?? $r->as_of)->placeholder('—'),
-            TextColumn::make('import_mode')->label('Upload type')->formatStateUsing(fn ($state, ImportBatch $r) => $r->type === 'consumption' ? ($state === 'replace' ? 'Replacement' : 'Incremental') : '—'),
+            TextColumn::make('import_mode')->label('Upload type')->formatStateUsing(fn ($state, ImportBatch $r) => $r->type === 'consumption' ? ($state === 'replace' ? 'Replace' : 'Add') : '—'),
             TextColumn::make('original_name')->label('File')->limit(30),
             TextColumn::make('status')->badge()->color(fn ($state) => match ($state) {
                 'published' => 'success', 'staged' => 'warning', 'failed' => 'danger', default => 'gray',
@@ -119,6 +146,7 @@ class ImportBatchResource extends Resource
         ])->filters([
             SelectFilter::make('client_id')->label('Client')->relationship('client', 'name'),
             SelectFilter::make('status')->options(ImportBatch::STATUSES),
+            SelectFilter::make('type')->options(ImportBatch::TYPES + ImportBatch::TYPES_INTERNAL),
         ])->defaultSort('id', 'desc')->recordActions([ViewAction::make()]);
     }
 

@@ -11,10 +11,18 @@ class Client extends Model
     protected $table = 'portal_clients';
 
     protected $fillable = ['name', 'name_ar', 'slug', 'logo_path', 'currency', 'is_active', 'is_demo',
-        'member_level_access', 'small_group_threshold', 'notes'];
+        'member_level_access', 'small_group_threshold', 'notes', 'field_access', 'family_link'];
+
+    /** How claim lines are grouped into families (see App\Portal\FamilyLinker). */
+    public const FAMILY_LINKS = [
+        'none' => 'Off — family views disabled',
+        'members' => 'Members list: claim member number → principal number (PRINCIPLE column)',
+        'staff_suffix' => 'Staff number suffix: dependants carry "<principal staff no>-<n>"',
+        'members_then_suffix' => 'Members list first, then staff number suffix',
+    ];
 
     protected $casts = ['is_active' => 'boolean', 'is_demo' => 'boolean', 'member_level_access' => 'boolean',
-        'small_group_threshold' => 'integer'];
+        'small_group_threshold' => 'integer', 'field_access' => 'array'];
 
     public function users(): HasMany
     {
@@ -74,6 +82,16 @@ class Client extends Model
         $b = ImportBatch::query()->where('client_id', $this->id)->where('type', 'members')->where('status', 'published')->latest('published_at')->first();
 
         return ['as_of' => $b?->as_of, 'updated_at' => $b?->published_at];
+    }
+
+    public function fields(): \App\Portal\FieldAccess
+    {
+        return new \App\Portal\FieldAccess($this->field_access ?? []);
+    }
+
+    public function familyEnabled(): bool
+    {
+        return ($this->family_link ?? 'none') !== 'none';
     }
 
     /** Synthetic demo clients are only usable where demo data is explicitly allowed (never on Production). */

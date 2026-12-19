@@ -74,7 +74,12 @@ class ClientResource extends Resource
             IconColumn::make('is_demo')->label('Demo')->boolean(),
             IconColumn::make('member_level_access')->label('Identity access')->boolean(),
             TextColumn::make('updated_at')->since(),
-        ])->defaultSort('name')->recordActions([EditAction::make()]);
+            TextColumn::make('family_link')->label('Families')->formatStateUsing(fn ($state) => $state === 'none' ? 'Off' : 'On'),
+        ])->defaultSort('name')->recordActions([
+            EditAction::make(),
+            \Filament\Actions\Action::make('dataSettings')->label('Visibility & families')->icon('heroicon-o-eye-slash')
+                ->url(fn (Client $r) => self::getUrl('data', ['record' => $r])),
+        ]);
     }
 
     public static function getPages(): array
@@ -83,6 +88,7 @@ class ClientResource extends Resource
             'index' => Pages\ListClients::route('/'),
             'create' => Pages\CreateClient::route('/create'),
             'edit' => Pages\EditClient::route('/{record}/edit'),
+            'data' => Pages\ClientDataSettings::route('/{record}/data-settings'),
         ];
     }
 }

@@ -103,7 +103,7 @@ class ClientPortalRealDataTest extends TestCase
         $this->assertSame(0, $this->actingAs($u, 'client')->postJson('/client/api/claims')->json('total'));
     }
 
-    public function test_data_through_and_update_time_are_shown_after_approval(): void
+    public function test_data_through_is_shown_after_approval_but_never_upload_or_publication_times(): void
     {
         $b = $this->stage();
         Importer::publish($b, null, '2026-12-19 12:30:00');
@@ -112,10 +112,11 @@ class ClientPortalRealDataTest extends TestCase
         $this->assertFalse($r['no_data']);
         $this->assertSame('2026-12-15', $r['coverage']['data_through']);
         $this->assertSame('15 December 2026', $r['coverage']['data_through_label']);
-        $this->assertSame('19 Dec 2026, 14:30', $r['coverage']['updated_label']); // Cairo time
+        $this->assertArrayNotHasKey('updated_label', $r['coverage']); // publication history is admin-only
         $this->assertSame('1 Jan 2026 – 15 Dec 2026', $r['coverage']['period_label']);
-        $this->actingAs($u, 'client')->get('/client/dashboard')->assertSee('Consumption data through')->assertSee('15 December 2026')
-            ->assertDontSee('31 Dec 2026'); // never the policy expiry
+        $this->actingAs($u, 'client')->get('/client/dashboard')->assertSee('Consumption through')->assertSee('15 December 2026')
+            ->assertDontSee('31 Dec 2026') // never the policy expiry
+            ->assertDontSee('Last updated')->assertDontSee('14:30');
     }
 
     public function test_claims_after_data_through_block_publication(): void

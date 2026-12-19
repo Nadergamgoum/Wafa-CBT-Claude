@@ -6,6 +6,8 @@ use App\Filament\Resources\Portal\ImportBatches\ImportBatchResource;
 use App\Portal\Import\Fields;
 use App\Portal\Import\Importer;
 use Filament\Actions\Action;
+use App\Models\Portal\AuditLog;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -29,10 +31,19 @@ class ViewImportBatch extends ViewRecord
         $tz = config('portal.timezone');
         $consumption = fn () => $b()->type === 'consumption';
         $blocking = fn () => Importer::dateChecks($b())['blocking'];
+        $internal = fn () => $b()->type === 'offline';
+        $dupes = fn () => (int) ($b()->stats['ambiguous_duplicates']['groups'] ?? 0);
 
         return [
+            Action::make('original')->label('Download original file')->icon('heroicon-o-arrow-down-tray')->color('gray')
+                ->visible(fn () => ! $internal() && $b()->stored_path && \Illuminate\Support\Facades\Storage::disk(Importer::DISK)->exists($b()->stored_path))
+                ->action(function () use ($b) {
+                    AuditLog::record('import.original_downloaded', $b()->client_id, ['batch' => $b()->id]);
+
+                    return \Illuminate\Support\Facades\Storage::disk(Importer::DISK)->download($b()->stored_path, $b()->original_name ?: 'import-'.$b()->id.'.xlsx');
+                }),
             Action::make('remap')->label('Adjust column mapping')->icon('heroicon-o-adjustments-horizontal')->color('gray')
-                ->visible(fn () => $b()->status === 'staged' && $b()->headers)
+                ->visible(fn () => ! $internal() && $b()->status === 'staged' && $b()->headers)
                 ->fillForm(fn () => array_map('strval', $b()->column_map ?? []))
                 ->schema(fn () => collect(Fields::for($b()->type))->map(fn ($f, $key) => Select::make($key)->label($f[0].($f[2] ? ' *' : ''))
                     ->options(collect($b()->headers)->mapWithKeys(fn ($h, $i) => [(string) $i => $h !== '' ? $h : 'Column '.($i + 1)])->all())
@@ -44,7 +55,7 @@ class ViewImportBatch extends ViewRecord
                     $this->record->refresh();
                 }),
             Action::make('dates')->label(fn () => 'Edit reporting dates')->icon('heroicon-o-calendar-days')->color('gray')
-                ->visible(fn () => in_array($b()->status, ['staged', 'published'], true))
+                ->visible(fn () => ! $internal() && in_array($b()->status, ['staged', 'published'], true))
                 ->modalDescription('Every change is recorded in the audit log with its reason. A published batch cannot be given inconsistent dates.')
                 ->fillForm(fn () => [
                     'reporting_start' => $b()->reporting_start?->toDateString(), 'reporting_end' => $b()->reporting_end?->toDateString(),
@@ -73,14 +84,22 @@ class ViewImportBatch extends ViewRecord
                 ->modalHeading('Approve and publish to the client portal?')
                 ->modalDescription(fn () => ($b()->type === 'members'
                     ? 'This replaces the client\'s current active-members list. The previous list is kept and is restored if you roll this one back.'
+                    : ($b()->isMonthBased()
+                        ? ($b()->import_mode === 'replace'
+                            ? 'REPLACE Month '.implode(', ', $b()->monthList()).': everything currently published for these months (actual and offline estimates) is superseded by this file in one atomic step. Other months are not touched. Reversible by rolling back.'
+                            : 'ADD Month '.implode(', ', $b()->monthList()).': the valid lines of these months become visible to the client. Other published months are not touched.')
                     : ($b()->import_mode === 'replace'
                         ? 'REPLACEMENT: published claims of this policy dated '.$b()->reporting_start?->format('d M Y').' – '.$b()->reporting_end?->format('d M Y').' are replaced by this file (reversible by rolling back).'
-                        : 'Valid rows become visible on the client dashboard. Rows already published are skipped, so nothing is counted twice.'))
+                        : 'Valid rows become visible on the client dashboard. Rows already published are skipped, so nothing is counted twice.')))
                     .(($w = Importer::dateChecks($b())['warnings']) ? ' Warnings: '.implode(' ', $w) : ''))
-                ->schema([DateTimePicker::make('published_at')->label('Publication date and time')->default(fn () => now($tz))->timezone($tz)->seconds(false)->required()])
-                ->action(fn (array $data) => $this->run(fn () => Importer::publish($b(), auth()->id(), $data['published_at'] ?? null), 'Published to the client portal')),
+                ->schema(fn () => array_values(array_filter([
+                    DateTimePicker::make('published_at')->label('Publication date and time (admin record only)')->default(fn () => now($tz))->timezone($tz)->seconds(false)->required(),
+                    $b()->isMonthBased() && $dupes() ? Checkbox::make('duplicates_reviewed')->accepted()
+                        ->label('I reviewed the '.$dupes().' group(s) of identical-looking lines and confirm they are kept as separate claims.') : null,
+                ])))
+                ->action(fn (array $data) => $this->run(fn () => Importer::publish($b(), auth()->id(), $data['published_at'] ?? null, (bool) ($data['duplicates_reviewed'] ?? false)), 'Published to the client portal')),
             Action::make('rollback')->label('Roll back')->icon('heroicon-o-arrow-uturn-left')->color('danger')
-                ->visible(fn () => $b()->status === 'published')->requiresConfirmation()
+                ->visible(fn () => ! $internal() && $b()->status === 'published')->requiresConfirmation()
                 ->modalDescription(fn () => $b()->type === 'members'
                     ? 'Removes this members list from the portal and restores the previous list (if any). The file and history are kept.'
                     : 'Removes this import\'s rows from the client portal and restores any claims it had replaced. The file and history are kept.')

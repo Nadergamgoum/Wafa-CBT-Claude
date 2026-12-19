@@ -77,12 +77,42 @@ if (cfg) {
         const DRILL = { sub_category: 'sub_category', provider: 'provider', diagnosis: 'diagnosis', medical_category: 'medical_category', plan: 'plan',
             relation: 'relation', status: 'status', class: 'class', icd: 'icd', coverage: 'coverage', diagnosis_cost: 'diagnosis', diagnosis_freq: 'diagnosis', member_status: 'member_status' };
 
+        let monthOptions = {};
         get(cfg.endpoints.options).then((o) => {
             $$('[data-options]').forEach((sel) => {
                 (o[sel.dataset.options] || []).forEach((val) => sel.add(new Option(v(val), val)));
             });
             if (o.date_min) $$('[data-f="from"],[data-f="to"]').forEach((i) => { i.min = o.date_min; i.max = o.date_max; });
+            monthOptions = o.months || {};
+            renderMonths();
         }).catch(() => {});
+
+        // Insurance months (multi-select) of the selected policy, or of the latest policy when none is selected.
+        function monthPolicy() { return filters.period || cfg.latestPeriod; }
+        function renderMonths() {
+            const box = $('[data-months-list]');
+            const wrap = $('[data-months-field]');
+            if (!box || !wrap) return;
+            const list = monthOptions[monthPolicy()] || [];
+            wrap.hidden = !list.length;
+            const sel = new Set((filters.months || []).map(Number));
+            box.innerHTML = list.map((m) => `<label class="pt-months__opt"><input type="checkbox" value="${m.index}" ${sel.has(m.index) ? 'checked' : ''}><span>${esc(m.label)}</span></label>`).join('');
+            $$('input', box).forEach((cb) => cb.addEventListener('change', () => {
+                const chosen = $$('input:checked', box).map((x) => Number(x.value));
+                if (chosen.length) filters.months = chosen; else delete filters.months;
+                monthSummary();
+                load();
+            }));
+            monthSummary();
+        }
+        function monthSummary() {
+            const s = $('[data-months-summary]');
+            if (!s) return;
+            const n = (filters.months || []).length;
+            const list = monthOptions[monthPolicy()] || [];
+            s.textContent = !n ? cfg.i18n.all_months : n === 1 ? (list.find((m) => m.index === filters.months[0])?.label.split(' · ')[0] || '1') : t(cfg.i18n.months_selected, { n: nf.format(n) });
+        }
+        $('[data-f="period"]')?.addEventListener('change', () => { delete filters.months; setTimeout(renderMonths, 0); });
 
         let timer;
         fields.forEach((el) => el.addEventListener(el.tagName === 'INPUT' && el.type !== 'date' ? 'input' : 'change', () => {
@@ -91,8 +121,10 @@ if (cfg) {
         }));
         function readFields() {
             fields.forEach((el) => { const val = el.value.trim(); if (val) filters[el.dataset.f] = val; else delete filters[el.dataset.f]; });
+            if (filters.months && !(monthOptions[monthPolicy()] || []).length) delete filters.months;
         }
         function setFilter(key, value) {
+            if (key === 'months') { if (value && value.length) filters.months = value; else delete filters.months; renderMonths(); return; }
             if (value === null || value === undefined || value === '') delete filters[key]; else filters[key] = String(value);
             const el = $(`[data-f="${key}"]`);
             if (el) {
@@ -120,12 +152,17 @@ if (cfg) {
             const keys = Object.keys(filters);
             box.innerHTML = keys.map((k) => {
                 let label = filters[k];
+                if (k === 'months') {
+                    const list = monthOptions[monthPolicy()] || [];
+                    label = filters.months.map((i) => (list.find((m) => m.index === i)?.label.split(' · ')[0] || i)).join(', ');
+                    return `<span class="pt-chip"><span>${esc(cfg.i18n.months)}: ${esc(label)}</span><button type="button" data-unset="months" aria-label="×">×</button></span>`;
+                }
                 const el = $(`[data-f="${k}"]`);
                 if (el?.tagName === 'SELECT') label = el.selectedOptions[0]?.textContent || label;
                 return `<span class="pt-chip"><span>${esc(cfg.i18n.f[k] || k)}: ${esc(v(label))}</span><button type="button" data-unset="${esc(k)}" aria-label="×">×</button></span>`;
             }).join('');
             $$('[data-unset]', box).forEach((b) => b.addEventListener('click', () => { setFilter(b.dataset.unset, ''); page = 1; load(); }));
-            const advanced = keys.filter((k) => !['period', 'from', 'to', 'q'].includes(k)).length;
+            const advanced = keys.filter((k) => !['period', 'from', 'to', 'q', 'months'].includes(k)).length;
             const c = $('[data-more-count]');
             if (c) { c.hidden = !advanced; c.textContent = advanced; }
         }
@@ -144,6 +181,7 @@ if (cfg) {
                 const none = !!data.no_data;
                 $('[data-nodata]')?.toggleAttribute('hidden', !none);
                 $('[data-hasdata]')?.toggleAttribute('hidden', none);
+                $('[data-estimates-note]')?.toggleAttribute('hidden', none || !data.has_estimates);
                 if (none) return;
                 if (data.suppressed) {
                     showState('suppressed', `<strong>${esc(cfg.i18n.suppressed_title)}</strong><span>${esc(t(cfg.i18n.suppressed_text, { k: data.threshold }))}</span>`);
@@ -155,6 +193,7 @@ if (cfg) {
                     render(data);
                 }
                 if (cfg.claimLines) loadLines();
+                if (cfg.family) loadFamilies(1);
             } catch (e) {
                 if (e.name === 'AbortError') return;
                 showState('error', `<span>${esc(cfg.i18n.error)}</span><button type="button" class="pt-btn pt-btn--soft" data-retry>${esc(cfg.i18n.retry)}</button>`);
@@ -235,7 +274,7 @@ if (cfg) {
         function drawMonthly(rows) {
             const el = $('[data-chart="monthly"]');
             if (!el) return;
-            const labels = rows.map((r) => new Date(`${r.month}-01T00:00:00`).toLocaleDateString(cfg.locale === 'ar' ? 'ar-EG' : 'en-GB', { month: 'short', year: '2-digit' }));
+            const labels = rows.map((r) => (r.kind === 'insurance' ? r.label.split(' · ') : new Date(`${r.month}-01T00:00:00`).toLocaleDateString(cfg.locale === 'ar' ? 'ar-EG' : 'en-GB', { month: 'short', year: '2-digit' })));
             const data = { labels, datasets: [
                 { type: 'bar', label: cfg.i18n.charts.amount, data: rows.map((r) => r.total), backgroundColor: C.navy, borderRadius: 6, maxBarThickness: 44, yAxisID: 'y', order: 2 },
                 { type: 'line', label: cfg.i18n.charts.lines, data: rows.map((r) => r.lines), borderColor: C.teal, backgroundColor: 'rgba(13,167,178,.12)', fill: true, tension: .35, pointRadius: 3, pointBackgroundColor: C.teal, yAxisID: 'y1', order: 1 },
@@ -250,10 +289,15 @@ if (cfg) {
                         y1: { position: rtl ? 'left' : 'right', grid: { display: false }, beginAtZero: true, ticks: { precision: 0, callback: (x) => nf.format(x) } },
                     },
                     plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } },
-                        tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.datasetIndex === 0 ? money(c.raw) : nf.format(c.raw)}` } } },
+                        tooltip: { callbacks: { title: (c) => { const r = charts.monthly._rows[c[0].dataIndex]; return r?.kind === 'insurance' ? r.label : c[0].label; }, label: (c) => `${c.dataset.label}: ${c.datasetIndex === 0 ? money(c.raw) : nf.format(c.raw)}` } } },
                     onClick: (e, els) => {
                         const r = els.length ? charts.monthly._rows[els[0].index] : null;
                         if (!r) return;
+                        if (r.kind === 'insurance') {
+                            setFilter('months', [r.index]);
+                            load().then(() => $('#records')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                            return;
+                        }
                         const [y, m] = r.month.split('-').map(Number);
                         const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
                         setFilter('from', `${r.month}-01`); setFilter('to', end);
@@ -265,8 +309,10 @@ if (cfg) {
             charts.monthly._rows = rows;
         }
 
+        function card(el, small = false) { return small ? el.closest('.pt-chart')?.parentElement : el.closest('article,section'); }
         function drawBar(key, block, metric = 'total', horizontal = true) {
             const el = $(`[data-chart="${key}"]`);
+            if (el) card(el).hidden = !block;
             if (!el || !block) return;
             const items = block.items || [];
             const labels = items.map((i) => v(i.label));
@@ -295,6 +341,7 @@ if (cfg) {
 
         function drawDonut(key, block, small = false) {
             const el = $(`[data-chart="${key}"]`);
+            if (el) card(el, small).hidden = !block;
             if (!el || !block) return;
             const items = block.items || [];
             const data = { labels: items.map((i) => v(i.label)), datasets: [{ data: items.map((i) => i.total), backgroundColor: PALETTE, borderColor: '#fff', borderWidth: 2, hoverOffset: 6 }] };
@@ -316,7 +363,8 @@ if (cfg) {
         function topMembers(rows) {
             const tb = $('[data-top-members] tbody');
             if (!tb) return;
-            tb.innerHTML = (rows || []).map((r) => `<tr><td>${esc(r.label)}</td><td dir="ltr">${esc(r.staff_no ?? '')}</td><td>${esc(v(r.relation ?? ''))}</td><td class="num">${nf.format(r.lines)}</td><td class="num">${money(r.total)}</td></tr>`).join('')
+            const tc = cfg.topCols || {};
+            tb.innerHTML = (rows || []).map((r) => `<tr><td>${esc(r.label)}</td>${tc.staff_no ? `<td dir="ltr">${esc(r.staff_no ?? '')}</td>` : ''}${tc.relation ? `<td>${esc(v(r.relation ?? ''))}</td>` : ''}<td class="num">${nf.format(r.lines)}</td><td class="num">${money(r.total)}</td></tr>`).join('')
                 || `<tr><td colspan="5" class="pt-empty">${esc(cfg.i18n.empty)}</td></tr>`;
         }
 
@@ -344,17 +392,28 @@ if (cfg) {
             if (!tb) return;
             linesCtl?.abort();
             linesCtl = new AbortController();
-            const cols = $$('[data-records] thead th').length;
+            let cols = $$('[data-records] thead th').length;
             tb.innerHTML = `<tr><td colspan="${cols}" class="pt-empty">${esc(cfg.i18n.loading)}</td></tr>`;
             try {
                 const r = await post(cfg.endpoints.claims, { ...filters, page, per_page: 25, sort, __signal: linesCtl.signal });
                 $('[data-records-sub]').textContent = t(cfg.i18n.records_sub, { n: nf.format(r.total) });
+                // Columns come from the server (admin field visibility + permissions); hidden fields are never sent.
+                const shown = (r.columns || ['date']).filter((c) => c !== 'icd' || !(r.columns || []).includes('diagnosis'));
+                const head = $('[data-records-head]');
+                if (head) head.innerHTML = shown.map((c) => `<th>${esc(cfg.i18n.col[c] || cfg.i18n.f[c] || c)}</th>`).join('') + `<th class="num">${esc(cfg.i18n.col.amount)}</th>`;
+                cols = shown.length + 1;
+                const cell = (c, x) => {
+                    if (c === 'date' || c === 'staff_no' || c === 'member_no') return `<td dir="ltr">${esc(x[c] ?? '')}</td>`;
+                    if (c === 'diagnosis') return `<td class="wrap">${x.icd ? `<span class="pt-tag" dir="ltr">${esc(x.icd)}</span> ` : ''}${esc(x.diagnosis ?? '')}</td>`;
+                    if (c === 'icd') return `<td dir="ltr">${esc(x.icd ?? '')}</td>`;
+                    if (c === 'status') return `<td>${x.status ? `<span class="pt-tag ${x.status === 'Validated' ? 'pt-tag--ok' : 'pt-tag--warn'}">${esc(v(x.status))}</span>` : ''}</td>`;
+                    if (c === 'chronic') return `<td>${x.chronic ? esc(cfg.i18n.yes) : ''}</td>`;
+                    return `<td>${esc(v(x[c] ?? ''))}</td>`;
+                };
                 if (r.suppressed || !r.data.length) {
                     tb.innerHTML = `<tr><td colspan="${cols}" class="pt-empty">${esc(r.suppressed ? t(cfg.i18n.suppressed_text, { k: r.threshold }) : cfg.i18n.empty)}</td></tr>`;
                 } else {
-                    tb.innerHTML = r.data.map((x) => `<tr><td dir="ltr">${esc(x.date)}</td>${cfg.identity ? `<td>${esc(x.member)}</td><td dir="ltr">${esc(x.staff_no)}</td>` : ''}
-                        <td>${esc(v(x.relation))}</td><td>${esc(v(x.plan))}</td><td>${esc(v(x.sub_category))}</td>${cfg.identity ? `<td class="wrap"><span class="pt-tag" dir="ltr">${esc(x.icd)}</span> ${esc(x.diagnosis)}</td>` : ''}
-                        <td>${esc(x.provider)}</td><td><span class="pt-tag ${x.status === 'Validated' ? 'pt-tag--ok' : 'pt-tag--warn'}">${esc(v(x.status))}</span></td><td class="num">${money(x.amount)}</td></tr>`).join('');
+                    tb.innerHTML = r.data.map((x) => `<tr>${shown.map((c) => cell(c, x)).join('')}<td class="num">${money(x.amount)}</td></tr>`).join('');
                 }
                 page = r.page;
                 $('[data-page-label]').textContent = t(cfg.i18n.page_of, { p: nf.format(r.page), n: nf.format(r.last_page) });
@@ -365,6 +424,66 @@ if (cfg) {
             }
         }
 
+        // ---------------------------------------------- Consumption Family View
+        let fpage = 1;
+        let fq = '';
+        let famCtl = null;
+        const fbox = $('[data-family-list]');
+        let ftimer;
+        $('[data-family-q]')?.addEventListener('input', (e) => { clearTimeout(ftimer); ftimer = setTimeout(() => { fq = e.target.value.trim(); loadFamilies(1); }, 400); });
+        $$('[data-fpage]').forEach((b) => b.addEventListener('click', () => loadFamilies(fpage + (b.dataset.fpage === 'next' ? 1 : -1))));
+        async function loadFamilies(p) {
+            if (!fbox) return;
+            famCtl?.abort();
+            famCtl = new AbortController();
+            fbox.innerHTML = `<p class="pt-empty">${esc(cfg.i18n.loading)}</p>`;
+            try {
+                const r = await post(cfg.endpoints.families, { ...filters, page: p, family_q: fq, __signal: famCtl.signal });
+                fpage = r.page;
+                const F = cfg.i18n.family;
+                fbox.innerHTML = r.data.length ? r.data.map((f) => `<article class="pt-family" data-fkey="${esc(f.key)}">
+                    <button type="button" class="pt-family__head" aria-expanded="false">
+                        <span class="pt-family__who"><strong>${esc(f.principal || F.unknown_principal)}</strong>${f.staff_no ? `<small dir="ltr">${esc(f.staff_no)}</small>` : ''}</span>
+                        <span class="pt-family__stat"><small>${esc(F.members)}</small><b>${nf.format(f.members)}</b></span>
+                        <span class="pt-family__stat"><small>${esc(cfg.i18n.col.lines)}</small><b>${nf.format(f.lines)}</b></span>
+                        <span class="pt-family__stat pt-family__stat--total"><small>${esc(F.combined)}</small><b>${money(f.total)}</b></span>
+                        <span class="pt-family__chev" aria-hidden="true">▾</span>
+                    </button><div class="pt-family__body" hidden></div></article>`).join('')
+                    : `<p class="pt-empty">${esc(F.none)}</p>`;
+                $$('.pt-family__head', fbox).forEach((btn) => btn.addEventListener('click', () => toggleFamily(btn)));
+                const lab = $('[data-fpage-label]');
+                if (lab) lab.textContent = t(cfg.i18n.page_of, { p: nf.format(r.page), n: nf.format(r.last_page) });
+                $('[data-fpage="prev"]').disabled = r.page <= 1;
+                $('[data-fpage="next"]').disabled = r.page >= r.last_page;
+            } catch (e) {
+                if (e.name !== 'AbortError') fbox.innerHTML = `<p class="pt-empty">${esc(cfg.i18n.error)}</p>`;
+            }
+        }
+        async function toggleFamily(btn) {
+            const art = btn.closest('[data-fkey]');
+            const body = $('.pt-family__body', art);
+            const open = btn.getAttribute('aria-expanded') === 'true';
+            btn.setAttribute('aria-expanded', String(!open));
+            body.hidden = open;
+            if (open || body.dataset.loaded) return;
+            body.innerHTML = `<p class="pt-empty">${esc(cfg.i18n.loading)}</p>`;
+            try {
+                const d = await post(cfg.endpoints.family, { ...filters, key: art.dataset.fkey });
+                const F = cfg.i18n.family;
+                const bd = (rows, title) => (rows && rows.length ? `<div class="pt-family__bd"><h4>${esc(title)}</h4>${rows.map((x) => `<div class="pt-minibar"><span>${esc(v(x.label))}</span><strong>${money(x.total)}</strong></div>`).join('')}</div>` : '');
+                const person = (m) => `<div class="pt-fmember"><div class="pt-fmember__head"><span><strong>${esc(m.name || '—')}</strong>${m.staff_no ? ` <small dir="ltr">${esc(m.staff_no)}</small>` : ''}
+                    <span class="pt-tag ${m.role === 'principal' ? 'pt-tag--ok' : ''}">${esc(m.relation ? v(m.relation) : (m.role === 'principal' ? F.principal : F.dependent))}</span></span>
+                    <span class="pt-fmember__amt">${money(m.total)} <small>· ${nf.format(m.lines)} ${esc(cfg.i18n.col.lines)}</small></span></div>
+                    <div class="pt-family__bds">${bd(m.sub_category, F.by_sub)}${bd(m.medical_category, F.by_cat)}${bd(m.diagnosis, F.by_diag)}</div></div>`;
+                body.innerHTML = `${d.members.map(person).join('')}
+                    <div class="pt-fmember pt-fmember--total"><div class="pt-fmember__head"><strong>${esc(F.combined)}</strong><span class="pt-fmember__amt">${money(d.total)} <small>· ${nf.format(d.lines)} ${esc(cfg.i18n.col.lines)}</small></span></div>
+                    <div class="pt-family__bds">${bd(d.combined.sub_category, F.by_sub)}${bd(d.combined.medical_category, F.by_cat)}${bd(d.combined.diagnosis, F.by_diag)}</div></div>`;
+                body.dataset.loaded = '1';
+            } catch (e) {
+                body.innerHTML = `<p class="pt-empty">${esc(cfg.i18n.error)}</p>`;
+            }
+        }
+
         load();
     }
 
@@ -372,6 +491,7 @@ if (cfg) {
     function members() {
         const f = {};
         let page = 1;
+        let view = 'list';
         let optionsDone = false;
         const inputs = $$('[data-m]');
         let timer;
@@ -381,31 +501,65 @@ if (cfg) {
         }));
         $('[data-mreset]')?.addEventListener('click', () => { inputs.forEach((i) => { i.value = ''; }); Object.keys(f).forEach((k) => delete f[k]); page = 1; load(); });
         $$('[data-page]').forEach((b) => b.addEventListener('click', () => { page += b.dataset.page === 'next' ? 1 : -1; load(); }));
+        $$('[data-mview]').forEach((b) => b.addEventListener('click', () => {
+            view = b.dataset.mview;
+            $$('[data-mview]').forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+            page = 1; load();
+        }));
         // Export: POST the current filters (never in the URL).
         $('[data-export]')?.addEventListener('submit', (e) => {
             $$('input[data-x]', e.target).forEach((i) => i.remove());
             Object.entries(f).forEach(([k, val]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = val; i.dataset.x = '1'; e.target.append(i); });
         });
 
+        const cell = (c, m) => (c === 'age' ? `<td class="num">${m.age ?? ''}</td>`
+            : ['member_no', 'staff_no', 'start_date', 'expiry_date', 'first_eligibility_date'].includes(c) ? `<td dir="ltr">${esc(m[c] ?? '')}</td>`
+                : `<td>${esc(v(m[c] ?? ''))}</td>`);
+
         async function load() {
             const tb = $('[data-mtable] tbody');
+            const head = $('[data-mtable] thead tr');
             tb.innerHTML = `<tr><td colspan="10" class="pt-empty">${esc(cfg.i18n.loading)}</td></tr>`;
             showState(null);
             try {
-                const r = await post(cfg.endpoints.members, { ...f, page });
+                const r = await post(cfg.endpoints.members, { ...f, page, view });
                 if (!optionsDone) {
                     Object.entries(r.options).forEach(([k, vals]) => { const sel = $(`[data-m="${k}"]`); vals.forEach((x) => sel?.add(new Option(v(x), x))); });
+                    $$('select[data-m]').forEach((sel) => { if (!r.filterable.includes(sel.dataset.m)) sel.closest('label').hidden = true; });
+                    const tog = $('[data-mviews]');
+                    if (tog) tog.hidden = !r.stats.families_available;
                     optionsDone = true;
                 }
                 const s = r.stats;
                 $('[data-ms="total"]').textContent = nf.format(s.total);
                 $('[data-ms="principals"]').textContent = nf.format(s.principals);
                 $('[data-ms="dependents"]').textContent = nf.format(s.dependents);
+                const plans = $('[data-ms="by_plan"]');
+                plans.closest('article').hidden = !s.by_plan.length;
                 const max = Math.max(1, ...s.by_plan.map((p) => p.n));
-                $('[data-ms="by_plan"]').innerHTML = s.by_plan.map((p) => `<div class="pt-minibar"><span>${esc(v(p.label))}</span><strong>${nf.format(p.n)}</strong><i><b style="width:${((p.n / max) * 100).toFixed(1)}%"></b></i></div>`).join('');
-                tb.innerHTML = r.data.map((m) => `<tr><td dir="ltr">${esc(m.member_no)}</td><td dir="ltr">${esc(m.staff_no)}</td><td>${esc(m.name)}</td><td>${esc(v(m.relation))}</td><td>${esc(v(m.gender))}</td>
-                    <td class="num">${m.age ?? ''}</td><td>${esc(v(m.plan))}</td><td>${esc(m.branch)}</td><td dir="ltr">${esc(m.start_date)}</td><td><span class="pt-tag pt-tag--ok">${esc(v(m.status))}</span></td></tr>`).join('')
-                    || `<tr><td colspan="10" class="pt-empty">${esc(cfg.i18n.empty)}</td></tr>`;
+                plans.innerHTML = s.by_plan.map((p) => `<div class="pt-minibar"><span>${esc(v(p.label))}</span><strong>${nf.format(p.n)}</strong><i><b style="width:${((p.n / max) * 100).toFixed(1)}%"></b></i></div>`).join('');
+                const cols = r.columns || [];
+                const fam = r.view === 'family';
+                head.innerHTML = (fam ? `<th class="pt-col-toggle"><span class="pt-sr">+</span></th>` : '') + cols.map((c) => `<th ${c === 'age' ? 'class="num"' : ''}>${esc(cfg.i18n.cols[c] || c)}</th>`).join('')
+                    + (fam ? `<th class="num">${esc(cfg.i18n.family_size)}</th>` : '');
+                const span = cols.length + (fam ? 2 : 0);
+                if (!r.data.length) {
+                    tb.innerHTML = `<tr><td colspan="${span}" class="pt-empty">${esc(cfg.i18n.empty)}</td></tr>`;
+                } else if (fam) {
+                    tb.innerHTML = r.data.map((m, i) => `<tr class="pt-fam-row">
+                        <td>${m.dependents.length ? `<button type="button" class="pt-expand" data-exp="${i}" aria-expanded="false" title="${esc(t(cfg.i18n.show_dependents, { n: m.dependents.length }))}">+</button>` : ''}</td>
+                        ${cols.map((c) => cell(c, m)).join('')}<td class="num"><span class="pt-tag ${m.linked ? 'pt-tag--ok' : ''}">${nf.format(m.family_size)}</span></td></tr>
+                        ${m.dependents.map((d) => `<tr class="pt-dep-row" data-dep="${i}" hidden><td></td>${cols.map((c) => cell(c, d)).join('')}<td></td></tr>`).join('')}`).join('');
+                    $$('[data-exp]', tb).forEach((b) => b.addEventListener('click', () => {
+                        const open = b.getAttribute('aria-expanded') !== 'true';
+                        b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '−' : '+';
+                        $$(`[data-dep="${b.dataset.exp}"]`, tb).forEach((tr) => { tr.hidden = !open; });
+                    }));
+                } else {
+                    tb.innerHTML = r.data.map((m) => `<tr>${cols.map((c) => cell(c, m)).join('')}</tr>`).join('');
+                }
+                const note = $('[data-munlinked]');
+                if (note) { note.hidden = !(fam && r.unlinked); note.textContent = fam && r.unlinked ? t(cfg.i18n.unlinked, { n: nf.format(r.unlinked) }) : ''; }
                 page = r.page;
                 $('[data-page-label]').textContent = t(cfg.i18n.page_of, { p: nf.format(r.page), n: nf.format(r.last_page) });
                 $('[data-page="prev"]').disabled = r.page <= 1;

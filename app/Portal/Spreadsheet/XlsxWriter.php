@@ -44,17 +44,22 @@ class XlsxWriter
             .'<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>'
             .'<cellXfs count="2"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs></styleSheet>');
 
-        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        // The sheet is streamed to a temporary file so large workbooks do not need to fit in memory.
+        $tmp = tempnam(sys_get_temp_dir(), 'xls');
+        $fh = fopen($tmp, 'wb');
+        fwrite($fh, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             .'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-            .'<sheetData>'.self::row(1, $headers, 1);
+            .'<sheetData>'.self::row(1, $headers, 1));
         $n = 1;
         foreach ($rows as $r) {
-            $xml .= self::row(++$n, array_values($r));
+            fwrite($fh, self::row(++$n, array_values($r)));
         }
-        $xml .= '</sheetData></worksheet>';
-        $zip->addFromString('xl/worksheets/sheet1.xml', $xml);
+        fwrite($fh, '</sheetData></worksheet>');
+        fclose($fh);
+        $zip->addFile($tmp, 'xl/worksheets/sheet1.xml');
         $zip->close();
+        @unlink($tmp);
     }
 
     protected static function row(int $n, array $cells, int $style = 0): string
@@ -63,7 +68,9 @@ class XlsxWriter
         foreach ($cells as $i => $v) {
             $ref = self::col($i).$n;
             $s = $style ? ' s="'.$style.'"' : '';
-            if (is_int($v) || is_float($v)) {
+            if (is_bool($v)) {
+                $out .= '<c r="'.$ref.'"'.$s.' t="b"><v>'.($v ? 1 : 0).'</v></c>';
+            } elseif (is_int($v) || is_float($v)) {
                 $out .= '<c r="'.$ref.'"'.$s.'><v>'.$v.'</v></c>';
             } elseif ($v !== null && $v !== '') {
                 // Text is written as text (never as a formula), which also neutralises spreadsheet-formula injection.

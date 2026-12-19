@@ -15,6 +15,32 @@ class CreateImportBatch extends CreateRecord
 
     protected static ?string $title = 'Upload client data';
 
+    /** Prefill from the policy months page ("Add month" / "Replace month" links). */
+    protected function afterFill(): void
+    {
+        $q = request()->query();
+        $prefill = array_filter([
+            'client_id' => isset($q['client']) ? (int) $q['client'] : null,
+            'type' => isset($q['client']) ? 'consumption' : null,
+            'period_id' => isset($q['policy']) ? (int) $q['policy'] : null,
+            'import_mode' => in_array($q['mode'] ?? null, ['incremental', 'replace'], true) ? $q['mode'] : null,
+            'months' => isset($q['months']) ? array_values(array_filter(array_map('intval', (is_array($q['months']) ? $q['months'] : explode(',', (string) $q['months']))))) : null,
+        ]);
+        if ($prefill) {
+            if (! empty($prefill['months']) && ! empty($prefill['period_id']) && ($p = \App\Models\Portal\Period::query()->find($prefill['period_id']))) {
+                $span = \App\Portal\InsuranceMonths::span($p->months(), $prefill['months']);
+                $today = now(config('portal.timezone'))->toDateString();
+                if ($span['end'] && min($span['end'], $today) >= $span['start']) {
+                    $prefill['data_through'] = min($span['end'], $today);
+                }
+            }
+            // Set only the prefilled keys: re-filling the whole form would shift the timezone-converted date pickers again.
+            foreach ($prefill as $key => $value) {
+                $this->data[$key] = $value;
+            }
+        }
+    }
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         // Timezone-converted pickers cannot carry a reliable max attribute, so the check lives here (UTC values).
@@ -34,10 +60,18 @@ class CreateImportBatch extends CreateRecord
         }
 
         if ($data['type'] === 'members') {
-            $data = array_merge($data, ['period_id' => null, 'reporting_start' => null, 'reporting_end' => null, 'data_through' => null, 'import_mode' => 'incremental']);
+            $data = array_merge($data, ['months' => null, 'period_id' => null, 'reporting_start' => null, 'reporting_end' => null, 'data_through' => null, 'import_mode' => 'incremental']);
         } else {
             $data['as_of'] = null;
             $data['import_mode'] = ($data['import_mode'] ?? '') === 'replace' ? 'replace' : 'incremental';
+            $months = array_values(array_unique(array_map('intval', (array) ($data['months'] ?? []))));
+            sort($months);
+            $data['months'] = $months ?: null;
+            if ($months) {
+                $span = \App\Portal\InsuranceMonths::span(\App\Models\Portal\Period::query()->find($data['period_id'])?->months() ?? [], $months);
+                $data['reporting_start'] = $span['start'];
+                $data['reporting_end'] = $span['end'];
+            }
         }
 
         return $data + ['file_sha256' => $hash, 'status' => 'staged', 'created_by' => auth()->id()];

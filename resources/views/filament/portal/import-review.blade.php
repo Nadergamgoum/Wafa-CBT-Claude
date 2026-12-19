@@ -19,6 +19,7 @@
         }
         $empCount = $rowsQ()->distinct()->count('staff_no');
     }
+    $comparison = $b->type === 'consumption' ? \App\Portal\Import\Importer::comparison($b) : [];
     $reconciles = abs(($s['amount_source_total'] ?? 0) - ($s['amount_staged'] ?? 0) - ($s['amount_excluded'] ?? 0)) < 0.01;
 @endphp
 <style>
@@ -45,7 +46,8 @@
                 <tr><td>Policy dates</td><td class="r">{{ $b->period?->starts_on?->format('d M Y') ?? '—' }} – {{ $b->period?->ends_on?->format('d M Y') ?? '—' }}</td></tr>
                 <tr><td>Reporting period</td><td class="r">{{ $b->reporting_start?->format('d M Y') ?? '—' }} – {{ $b->reporting_end?->format('d M Y') ?? '—' }}</td></tr>
                 <tr><td class="b">Consumption data through</td><td class="r b">{{ $b->data_through?->format('d M Y') ?? 'Not set' }}</td></tr>
-                <tr><td>Upload type</td><td class="r">{{ $b->import_mode === 'replace' ? 'Replacement / correction' : 'Incremental' }}</td></tr>
+                <tr><td>Upload type</td><td class="r">{{ $b->import_mode === 'replace' ? 'Replace published month(s)' : 'Add new month(s)' }}</td></tr>
+                @if ($b->monthList())<tr><td class="b">Insurance month(s)</td><td class="r b">Month {{ implode(', ', $b->monthList()) }}</td></tr>@endif
                 <tr><td>Claim dates in this file</td><td class="r">{{ $checks['claim_min'] ?? '—' }} → {{ $checks['claim_max'] ?? '—' }}</td></tr>
             @else
                 <tr><td class="b">Members list as of</td><td class="r b">{{ $b->as_of?->format('d M Y') ?? 'Not set' }}</td></tr>
@@ -65,13 +67,47 @@
             @if ($checks['blocking'])<div class="mut xs">Publication is blocked until these are resolved.</div>@endif
         </div>
     </div>
+    @if ($comparison)
+    <div class="bx">
+        <div class="h">Insurance months — before / after publication ({{ $b->client?->currency ?? 'EGP' }})</div>
+        <div class="scroll"><table class="nw"><thead><tr><th>Month</th><th>Dates</th><th class="r">Published now (actual)</th><th class="r">Offline estimates now</th>
+            <th class="r">{{ $b->import_mode === 'replace' ? 'Superseded batches' : '' }}</th><th class="r">This file</th><th class="r">After publication</th><th class="r">Change</th></tr></thead><tbody>
+        @foreach ($comparison as $m)
+            <tr><td class="b">Month {{ $m['month'] }}</td><td>{{ $m['start'] ? \Illuminate\Support\Carbon::parse($m['start'])->format('d M') : '' }} – {{ $m['end'] ? \Illuminate\Support\Carbon::parse($m['end'])->format('d M Y') : '' }}</td>
+                <td class="r mono">{{ number_format($m['before_actual_lines']) }} · {{ $money($m['before_actual_amount']) }}</td>
+                <td class="r mono">{{ $m['before_estimate_lines'] ? number_format($m['before_estimate_lines']).' · '.$money($m['before_estimate_amount']) : '—' }}</td>
+                <td class="r mono">{{ $m['superseded_batches'] ? '#'.implode(', #', $m['superseded_batches']) : '' }}</td>
+                <td class="r mono">{{ number_format($m['new_lines']) }} · {{ $money($m['new_amount']) }}</td>
+                <td class="r mono b">{{ number_format($m['after_lines']) }} · {{ $money($m['after_amount']) }}</td>
+                <td class="r mono {{ $m['change_amount'] < 0 ? 'bad' : 'ok' }}">{{ $m['change_amount'] >= 0 ? '+' : '' }}{{ $money($m['change_amount']) }}</td></tr>
+        @endforeach
+        </tbody></table></div>
+        <div class="mut xs" style="margin-top:.5rem">{{ $b->import_mode === 'replace'
+            ? 'Replace: everything currently published for these months (actual lines and any offline estimates) is superseded by this file on publication. Other months, and claims of other months reported late, are not touched. Roll back restores the previous state exactly.'
+            : 'Add: these months have nothing published yet; other published months are not touched.' }}</div>
+        @if (! empty($s['excluded_other_months']) || ($s['excluded_outside_policy']['lines'] ?? 0))
+            <div class="h" style="margin-top:.75rem">Lines NOT imported (dated outside the selected months)</div>
+            <table><tbody>
+            @foreach ($s['excluded_other_months'] ?? [] as $mi => $v)<tr><td>Month {{ $mi }}</td><td class="r mono">{{ number_format($v[0]) }} lines · {{ $money($v[1]) }}</td></tr>@endforeach
+            @if ($s['excluded_outside_policy']['lines'] ?? 0)<tr><td>Outside the policy coverage</td><td class="r mono">{{ number_format($s['excluded_outside_policy']['lines']) }} lines · {{ $money($s['excluded_outside_policy']['amount']) }}</td></tr>@endif
+            </tbody></table>
+            <div class="mut xs">Late claims are never moved into another month or deleted. To include them, select (or replace) the month they belong to.</div>
+        @endif
+        @if ($s['ambiguous_duplicates']['groups'] ?? 0)
+            <div class="h" style="margin-top:.75rem;color:#b45309">⚠ {{ number_format($s['ambiguous_duplicates']['groups']) }} group(s) of identical-looking lines ({{ number_format($s['ambiguous_duplicates']['lines']) }} lines)</div>
+            <div class="mut xs">The insurer file has no reliable claim ID, so identical rows may be genuine separate claims (e.g. two identical items) or a duplication. They are KEPT as separate claims. Check them in the original file before publishing; publication asks you to confirm this review.</div>
+            <div class="mono xs" style="margin-top:.35rem">File rows: @foreach ($s['ambiguous_duplicates']['rows'] as $g)[{{ implode(', ', $g) }}] @endforeach{{ $s['ambiguous_duplicates']['groups'] > count($s['ambiguous_duplicates']['rows']) ? '…' : '' }}</div>
+        @endif
+    </div>
+    @endif
+
     @if ($b->type === 'consumption')
     <div class="bx">
         <div class="h">Reconciliation ({{ $b->client?->currency ?? 'EGP' }})</div>
         <table><tbody>
             <tr><td>Total amount in file (readable values)</td><td class="r mono">{{ $money($s['amount_source_total'] ?? 0) }}</td></tr>
             <tr><td>Staged for publication</td><td class="r mono">{{ $money($s['amount_staged'] ?? 0) }}</td></tr>
-            <tr><td>Excluded (invalid rows or already published)</td><td class="r mono">{{ $money($s['amount_excluded'] ?? 0) }}</td></tr>
+            <tr><td>Excluded (invalid rows, other months or already published)</td><td class="r mono">{{ $money($s['amount_excluded'] ?? 0) }}</td></tr>
             <tr><td class="b">Check: file total = staged + excluded</td><td class="r b {{ $reconciles ? 'ok' : 'bad' }}">{{ $reconciles ? 'Reconciles' : 'Does not reconcile' }}</td></tr>
         </tbody></table>
         <div class="mut" style="margin-top:.5rem">Claim dates {{ $s['date_min'] ?? '—' }} → {{ $s['date_max'] ?? '—' }} · {{ number_format($s['distinct_members'] ?? 0) }} distinct members</div>

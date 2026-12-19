@@ -8,6 +8,7 @@ use App\Models\Portal\Member;
 use App\Portal\ClaimAnalytics;
 use App\Portal\ClaimFilters;
 use App\Portal\Coverage;
+use App\Portal\FamilyQuery;
 use App\Portal\MemberQuery;
 use App\Portal\Spreadsheet\XlsxWriter;
 use Illuminate\Http\Request;
@@ -92,8 +93,34 @@ class PortalController extends Controller
     {
         abort_unless($request->user('client')->may('members'), 403);
         $q = new MemberQuery($request->user('client'), $request->input());
+        $page = (int) $request->input('page', 1);
+        $result = ($q->values['view'] ?? 'list') === 'family' ? $q->families($page) : $q->page($page);
 
-        return response()->json($q->page((int) $request->input('page', 1)) + ['options' => $q->options(), 'stats' => $q->stats()]);
+        return response()->json($result + ['view' => $q->values['view'] ?? 'list', 'options' => $q->options(), 'stats' => $q->stats(),
+            'filterable' => array_values(array_filter(MemberQuery::FILTERS, fn ($f) => $q->fields->allows('members', $f, 'filterable')))]);
+    }
+
+    /** Consumption Family View: families ranked by combined consumption (identity permission + verified linkage only). */
+    public function families(Request $request)
+    {
+        $user = $request->user('client');
+        $filters = ClaimFilters::fromRequest($request);
+        abort_unless($user->may('dashboard') && FamilyQuery::available($filters), 403);
+        $search = $request->input('family_q');
+
+        return response()->json((new FamilyQuery($filters))->families((int) $request->input('page', 1), is_string($search) ? $search : null));
+    }
+
+    public function family(Request $request)
+    {
+        $user = $request->user('client');
+        $filters = ClaimFilters::fromRequest($request);
+        abort_unless($user->may('dashboard') && FamilyQuery::available($filters), 403);
+        $result = (new FamilyQuery($filters))->family((string) $request->input('key'));
+        abort_if($result === null, 404);
+        AuditLog::record('family.viewed', $user->client_id, ['filters' => array_keys($filters->values)]);
+
+        return response()->json($result);
     }
 
     /** The ONLY export in the portal: the signed-in client's own Active Members list (filtered), as .xlsx. */
@@ -105,7 +132,8 @@ class PortalController extends Controller
         $count = $q->query()->count();
         abort_if($count > config('portal.members_export_max_rows'), 422, 'Too many rows; narrow the filters.');
 
-        $cols = MemberQuery::EXPORT_COLUMNS;
+        $cols = $q->exportColumns();
+        abort_if($cols === [], 422, 'No columns are enabled for export.');
         $headers = array_map(fn ($c) => __('portal.member_cols.'.$c), $cols);
         $tmp = tempnam(sys_get_temp_dir(), 'mbr');
         XlsxWriter::write($tmp, 'Active members', $headers, $q->query()->orderBy('name')->lazy(1000)->map(

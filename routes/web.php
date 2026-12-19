@@ -44,6 +44,8 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
             Route::get('options', [Portal::class, 'options'])->name('options');
             Route::post('claims', [Portal::class, 'claims'])->name('claims');
             Route::post('members', [Portal::class, 'memberList'])->name('members');
+            Route::post('families', [Portal::class, 'families'])->name('families');
+            Route::post('family', [Portal::class, 'family'])->name('family');
         });
     });
 });

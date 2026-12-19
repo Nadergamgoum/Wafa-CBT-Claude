@@ -108,15 +108,62 @@ Never imported: national ID, phone, full date of birth (only the year is kept), 
 - **Response headers**: every portal response sends `X-Robots-Tag: noindex` and `Cache-Control: no-store`.
 
 ## Not implemented (by design or pending)
-- **Offline / not-yet-received consumption** is not calculated (no agreed method). Only received claims are shown.
+- **Offline consumption formula**: no distribution method has been approved. The Offline Adjustment Builder records requests and previews them, but every request stays "Draft — awaiting calculation-rule configuration" and nothing is published (see V2 below).
 - **No budgets, limits, loss ratios or premiums**: the source files do not contain them.
 - **No authentic Kazyon logo** is stored. A neutral monogram is shown until an approved logo is uploaded in Admin → Clients.
+
+## V2: insurance months, month imports, visibility, families, offline, admin workbook
+
+**Insurance months.** Months run from the policy anniversary day. For a policy starting 25 Apr 2026, Month 1 is 25 Apr–24 May and Month 2 is 25 May–24 Jun.
+- Each start is computed from the original start day, so a start on the 29th–31st or 29 Feb does not drift.
+- The last month is capped at the policy end, and there are no gaps or overlaps.
+- A claim belongs to the month of its claim date.
+- Policy dates lock once data exists, and policies of one client cannot overlap. A renewal is a new policy.
+- To backfill months and families after deploying V2, run `php artisan portal:rebuild-derived [--client=slug] [--dry-run]`.
+
+**Admin → Insurance policies → "Months & workbook".** This page shows one row per month: its state, actual and estimate totals, and the source imports. From it you can:
+- **Add data** to a month that is not yet published;
+- **Replace** a month;
+- configure **Offline** for a month;
+- **Prepare adjusted workbook**.
+
+**Add vs Replace** (Data imports):
+- **Add** refuses months that are already published.
+- **Replace** supersedes everything published for the selected months, both actual lines and offline estimates. The review shows a before/after comparison per month.
+- Lines dated in other months or outside the policy are never imported and never moved. They are listed in the review as "late claims".
+- Identical-looking lines are listed by row number. Publishing them requires the explicit "I reviewed the identical-looking lines" confirmation, because the files carry no claim ID.
+- Publication is atomic and refuses to run if another publication changed the same months.
+- **Rollback** keeps every row (as `published = false`) and restores exactly what the replacement superseded, including offline estimates.
+
+**Visibility & families** (Admin → Clients → "Visibility & families", Super Admin only):
+- **Field matrix**: for each screen (Consumption Explorer, Employee & Family, Active Members, Members export), set each field to visible / searchable / filterable / detail / export.
+- **Enforcement**: the server applies the matrix. Hidden fields are never selected, filtered or searched, and totals never change.
+- **Privacy defaults**: card numbers, membership status, expiry and eligibility dates, the employee flag and endorsement reasons are off by default.
+- **Family linkage**: a family is formed only from explicit identifiers. The options are:
+  - the members list principal number;
+  - the claim staff-number suffix (`1234-1` belongs to `1234`);
+  - both.
+  The page shows how many lines would link before you save. Until linkage is set, the client's Family View stays disabled. Unresolvable members are shown alone and flagged, never guessed.
+
+**Offline Adjustment Builder** (Admin → Client portal → Offline adjustments):
+- **Request scope**: client, policy, months, class, member status, category, sub-category, other filters, method (% or fixed) and value.
+- **Preview**: affected actual lines, base amount and intended impact.
+- **Pipeline**: calculate → approve → publish, then unpublish or withdraw. Every step is audited.
+- **No rule configured**: `config('portal.offline_strategies')` is empty, so calculation, approval and publication are refused. Strategies are added there in code once the business rule is approved.
+- **When a rule exists**: estimates become separate claim rows (`is_estimate`) at member and sub-category level. Actual amounts are never changed.
+- **What clients see**: totals include the estimates, but line counts and records do not, and the note "Consumption figures may include estimated claims not yet fully settled." appears. Clients never see methods, percentages or rules.
+
+**Adjusted consumption workbook** (admin only):
+- **Source**: re-reads the original insurer files (checksum-verified) for the selected months. It keeps their columns, column order and row order, adds approved estimates to their line or as extra rows in the same schema, and shows a reconciliation (actual + estimates = workbook).
+- **Storage**: kept privately under `storage/app/private/portal-exports/`, versioned and checksummed. Downloads are audited.
+- **Originals**: original files remain downloadable from each import.
+- **Access**: clients cannot reach either the workbooks or the original files.
 
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:
   - about 1,450 fictional employees plus dependents;
-  - 18,694 claim lines, EGP 9,816,768.95;
-  - reporting period 10 Jan–15 Dec 2026, Data through 15 Dec 2026;
+  - V2 demo totals: 6,974 published claim lines over Months 1–4, about EGP 3.6 million;
+  - V2 demo: policy 25 Apr 2026–24 Apr 2027, Months 1–4 published (one import per month), family linkage on, and one offline request awaiting a rule;
   - public WHO ICD-10 codes and generic provider names.
 - Never copy Stage2's database or demo records to Production.

@@ -16,6 +16,13 @@ return [
     // Export ceiling for the Active Members list (the only export in the portal).
     'members_export_max_rows' => 20000,
 
+    /*
+    | Approved Offline-consumption distribution rules (key => class implementing App\Portal\Offline\Strategy).
+    | Deliberately EMPTY: no methodology has been approved, so Offline adjustments can be drafted and previewed
+    | but never calculated or published ("Draft — awaiting calculation-rule configuration").
+    */
+    'offline_strategies' => [],
+
     // Time zone used for reporting dates and "last updated" stamps shown to clients and admins.
     'timezone' => 'Africa/Cairo',
 ];

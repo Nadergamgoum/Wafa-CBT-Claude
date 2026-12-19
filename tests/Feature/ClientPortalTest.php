@@ -251,7 +251,8 @@ class ClientPortalTest extends TestCase
         Storage::disk(Importer::DISK)->put($path, file_get_contents($tmp));
         @unlink($tmp);
 
-        $period = Period::create(['client_id' => $this->other->id, 'name' => 'Import test', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31']);
+        // Policies of a client may not overlap: the import goes to the client's existing 2026 policy.
+        $period = Period::query()->where('client_id', $this->other->id)->firstOrFail();
         $batch = ImportBatch::create(['client_id' => $this->other->id, 'period_id' => $period->id, 'type' => 'consumption', 'status' => 'staged', 'stored_path' => $path, 'original_name' => 'test.xlsx',
             'reporting_start' => '2026-01-01', 'reporting_end' => '2026-12-15', 'data_through' => '2026-11-30']);
         $batch = Importer::stage($batch);
@@ -276,7 +277,9 @@ class ClientPortalTest extends TestCase
         $this->assertSame(0, $again->stats['rows_valid']);
 
         Importer::rollback($batch->refresh());
-        $this->assertSame(0, Claim::where('batch_id', $batch->id)->count());
+        // History is immutable: rolled-back rows are kept but no longer published.
+        $this->assertSame(0, Claim::where('batch_id', $batch->id)->where('published', true)->count());
+        $this->assertSame(30, Claim::where('batch_id', $batch->id)->count());
         $this->assertSame('rolled_back', $batch->refresh()->status);
     }
 

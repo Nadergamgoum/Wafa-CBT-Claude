@@ -63,7 +63,7 @@
         @yield('content')
         <footer class="pt-foot">
             <span>{{ __('portal.powered') }}</span>
-            <span>{{ __('portal.actual_only') }}</span>
+            {{-- V2: no standing "actual only" claim; the estimates note appears on the dashboard only when estimates are included. --}}
         </footer>
     </main>
 </div>

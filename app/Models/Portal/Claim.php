@@ -15,10 +15,15 @@ class Claim extends Model
     protected $guarded = ['id'];
 
     protected $casts = ['claim_date' => 'date', 'deletion_date' => 'date', 'published' => 'boolean', 'amount' => 'decimal:2',
-        'is_emergency' => 'boolean', 'is_chronic' => 'boolean', 'is_reimbursement' => 'boolean'];
+        'is_emergency' => 'boolean', 'is_chronic' => 'boolean', 'is_reimbursement' => 'boolean', 'is_estimate' => 'boolean', 'month_index' => 'integer'];
 
     public function scopePublished(Builder $q): Builder
     {
         return $q->where('portal_claims.published', true);
+    }
+
+    public function scopeActual(Builder $q): Builder
+    {
+        return $q->where('portal_claims.is_estimate', false);
     }
 }
