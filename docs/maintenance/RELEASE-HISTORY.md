@@ -19,6 +19,14 @@ on the server; they add tests, CI, read-only audit tools and documentation.
 **Tested release:** `01730b2` application code + tests at `70f6cc6` — 88 tests / 845 assertions pass
 locally; GitHub Actions green on PHP 8.3/8.4/8.5.
 
+## Client portal on Stage2 (19 Dec 2026)
+
+Stage2 additionally runs the **client portal** (code `f4a91fb` via launcher `2dd3e52`, chart fix `f54bc1a` via
+assets patch `6189e18` / launcher `e9ca5e2`). It added one migration (8 ran on Stage2) and set `PORTAL_ENABLED=true`
+in Stage2's `.env` only (previous `.env` copy: `~/backups/env-before-portal-*`). Backups:
+`patch-20261219-191902-stage2.wafa-cbt.com/` (files + database) and `patch-20261219-193702-stage2.wafa-cbt.com/`.
+**Production is unchanged** (still `01730b2`, `/client/*` → 404). See [CLIENT-PORTAL.md](CLIENT-PORTAL.md).
+
 ## Releases
 
 | Date | What | Commits | Where |
@@ -36,6 +44,7 @@ locally; GitHub Actions green on PHP 8.3/8.4/8.5.
 | 16 Dec 2026 | Read-only audit/digest tools; one-off handover maintenance (full Production backup `full-20261216-215902-wafa-cbt.com/`, removal of 5,078 leftover deploy work folders and handover test enquiries) | `9a7283d`, `ebc5c2b`, `9723f68`, `259201f`, `61af7d7` | server maintenance only |
 | 17 Dec 2026 | Maintenance documentation (`docs/maintenance/`) | `1ddf437` | repository only |
 | 17 Dec 2026 | Housekeeping: verified test enquiries removed (Production #7, Stage2 #1 and #2; rows exported privately first); APP_KEY rotation plan documented; final acceptance record | `406d25f`, `8b31e0d`, closure commit | server data clean-up only, no code deployed |
+| 19 Dec 2026 | Multi-client medical insurance analytics portal (Kazyon synthetic demo), Super Admin import pipeline, 22 feature tests | `f4a91fb` (launcher `2dd3e52`), `f54bc1a` (launcher `e9ca5e2`) | **Stage2 only** 19:19 and 19:37 (backups `patch-20261219-19*`) |
 
 ## How to add an entry
 
