@@ -36,7 +36,7 @@ if (cfg) {
     Chart.defaults.plugins.tooltip.backgroundColor = '#0e2431';
     Chart.defaults.plugins.tooltip.padding = 10;
     Chart.defaults.plugins.tooltip.cornerRadius = 8;
-    Chart.defaults.animation = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 350 };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) Chart.defaults.animation = false; else Chart.defaults.animation.duration = 350;
 
     let pending = null;
     async function post(url, body = {}) {
@@ -143,7 +143,7 @@ if (cfg) {
                 if (data.suppressed) {
                     showState('suppressed', `<strong>${esc(cfg.i18n.suppressed_title)}</strong><span>${esc(t(cfg.i18n.suppressed_text, { k: data.threshold }))}</span>`);
                     kpis(null);
-                    Object.values(charts).forEach((ch) => { ch.data.labels = []; ch.data.datasets.forEach((d) => { d.data = []; }); ch.update(); });
+                    Object.values(charts).forEach((ch) => { ch.data.labels = []; ch.data.datasets.forEach((d) => { d.data = []; }); ch.update('none'); });
                 } else {
                     kpis(data);
                     if (data.kpis.lines === 0) showState('empty', esc(cfg.i18n.empty));
@@ -227,7 +227,7 @@ if (cfg) {
                 { type: 'bar', label: cfg.i18n.charts.amount, data: rows.map((r) => r.total), backgroundColor: C.navy, borderRadius: 6, maxBarThickness: 44, yAxisID: 'y', order: 2 },
                 { type: 'line', label: cfg.i18n.charts.lines, data: rows.map((r) => r.lines), borderColor: C.teal, backgroundColor: 'rgba(13,167,178,.12)', fill: true, tension: .35, pointRadius: 3, pointBackgroundColor: C.teal, yAxisID: 'y1', order: 1 },
             ] };
-            if (charts.monthly) { charts.monthly.data = data; charts.monthly._rows = rows; charts.monthly.update(); return; }
+            if (charts.monthly) { charts.monthly.data = data; charts.monthly._rows = rows; charts.monthly.update('none'); return; }
             charts.monthly = new Chart(el, {
                 data, options: {
                     maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
@@ -261,7 +261,7 @@ if (cfg) {
             const data = { labels: short, datasets: [{ data: items.map((i) => i[metric]), backgroundColor: items.map((_, i) => (i === 0 ? C.navy : i < 3 ? '#2E86A8' : C.teal)), borderRadius: 6, maxBarThickness: 26 }] };
             note(key, block);
             const fmt = metric === 'lines' ? (x) => nf.format(x) : (x) => money(x);
-            if (charts[key]) { charts[key].data = data; charts[key]._items = items; charts[key]._full = labels; charts[key]._fmt = fmt; charts[key].update(); return; }
+            if (charts[key]) { charts[key].data = data; charts[key]._items = items; charts[key]._full = labels; charts[key]._fmt = fmt; charts[key].update('none'); return; }
             const valueAxis = { grid: { color: C.grid }, ticks: { callback: (x) => compact(x) }, reverse: horizontal && rtl };
             const catAxis = { grid: { display: false }, position: horizontal && rtl ? 'right' : undefined, reverse: !horizontal && rtl, ticks: { autoSkip: false } };
             charts[key] = new Chart(el, {
@@ -285,7 +285,7 @@ if (cfg) {
             if (!el || !block) return;
             const items = block.items || [];
             const data = { labels: items.map((i) => v(i.label)), datasets: [{ data: items.map((i) => i.total), backgroundColor: PALETTE, borderColor: '#fff', borderWidth: 2, hoverOffset: 6 }] };
-            if (charts[key]) { charts[key].data = data; charts[key]._items = items; charts[key].update(); return; }
+            if (charts[key]) { charts[key].data = data; charts[key]._items = items; charts[key].update('none'); return; }
             charts[key] = new Chart(el, {
                 type: 'doughnut', data, options: {
                     maintainAspectRatio: false, cutout: small ? '62%' : '58%',
