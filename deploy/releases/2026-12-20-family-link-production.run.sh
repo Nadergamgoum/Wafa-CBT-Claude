@@ -19,7 +19,9 @@ DONE="$HOME/deploy-work/family-link-$SLUG.done"; FAILED="$HOME/deploy-work/famil
 [ -e "$DONE" ] && { echo "already done ($DONE)"; exit 0; }
 [ -e "$FAILED" ] && { echo "a previous run failed: $(cat "$FAILED")"; exit 0; }
 exec 9>"$HOME/deploy-work/portal.lock"; flock -n 9 || { echo "another run is in progress"; exit 0; }
-LOG="$HOME/deploy-work/family-link-$SLUG.log"; ( umask 077; : >> "$LOG" ); exec > >(tee -a "$LOG") 2>&1
+LOG="$HOME/deploy-work/family-link-$SLUG.log"; ( umask 077; : >> "$LOG" )
+# Plain pipe to tee (process substitution needs /dev/fd, which the cron environment lacks).
+main() {
 PHP=$(for p in /opt/alt/php83/usr/bin/php /opt/alt/php84/usr/bin/php /usr/bin/php php; do command -v "$p" >/dev/null 2>&1 && "$p" -r 'exit(PHP_VERSION_ID>=80300?0:1);' 2>/dev/null && { echo "$p"; break; }; done)
 
 echo "== 1. database backup"
@@ -94,3 +96,5 @@ exit(0);
 RC=$?; set -e
 if [ $RC -ne 0 ]; then echo "$(date -u +%FT%TZ) exit $RC" > "$FAILED"; echo "STOPPED (rc=$RC)"; exit 1; fi
 touch "$DONE"; echo "family linkage enabled ($SLUG, staff_suffix)"
+}
+main 2>&1 | tee -a "$LOG"; exit "${PIPESTATUS[0]}"
