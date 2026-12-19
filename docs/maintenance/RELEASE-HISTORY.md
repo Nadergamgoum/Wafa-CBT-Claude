@@ -74,6 +74,7 @@ Stage2 received the same code first:
 | 17 Dec 2026 | Housekeeping: verified test enquiries removed (Production #7, Stage2 #1 and #2; rows exported privately first); APP_KEY rotation plan documented; final acceptance record | `406d25f`, `8b31e0d`, closure commit | server data clean-up only, no code deployed |
 | 19 Dec 2026 | Multi-client medical insurance analytics portal (Kazyon synthetic demo), Super Admin import pipeline, 22 feature tests | `f4a91fb` (launcher `2dd3e52`), `f54bc1a` (launcher `e9ca5e2`) | **Stage2 only** 19:19 and 19:37 (backups `patch-20261219-19*`) |
 | 19 Dec 2026 | Portal real-data mode: reporting dates / Data through, correction uploads, audited date edits, mobile header fix, 16 more tests | `3780651`; Stage2 `9d74c03`, Production package `41337b9`, launcher `6771175` | Stage2 20:42, **Production 20:58** (backups `patch-20261219-204202-stage2…`, `full-20261219-205802-wafa-cbt.com/`, `patch-20261219-205815-wafa-cbt.com/`) |
+| 19 Dec 2026 | Portal V2: insurance months, month Add/Replace/rollback, field visibility, Active Members by employee, Family View, Offline Adjustment Builder (awaiting rule), admin-only adjusted workbook; 20 more tests | `3c3bd83`; Stage2 package `101444f`, launcher `073bf21`; Production package `d74ad76` + launcher prepared, **not deployed** (awaiting owner approval) | **Stage2 only** 22:26 UTC (backup `patch-20261219-222602-stage2.wafa-cbt.com/` incl. database) |
 
 ## How to add an entry
 
