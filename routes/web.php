@@ -9,6 +9,8 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\Portal\AuthController as PortalAuth;
+use App\Http\Controllers\Portal\PortalController as Portal;
 use App\Http\Controllers\TrackController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,10 +24,35 @@ Route::get('install', [InstallController::class, 'show'])->name('install');
 Route::post('install', [InstallController::class, 'store'])->middleware('throttle:5,10');
 
 /*
+| Corporate client analytics portal (separate 'client' guard; 404 unless PORTAL_ENABLED=true).
+| Consumption data is view-only: there is intentionally no consumption export or download route.
+*/
+Route::prefix('client')->name('client.')->middleware('portal')->group(function () {
+    Route::get('/', fn () => redirect()->route('client.dashboard'));
+    Route::get('login', [PortalAuth::class, 'show'])->name('login');
+    Route::post('login', [PortalAuth::class, 'login'])->middleware('throttle:portal-login');
+    Route::get('locale/{locale}', [PortalAuth::class, 'locale'])->whereIn('locale', ['en', 'ar'])->name('locale');
+    Route::middleware('auth:client')->group(function () {
+        Route::post('logout', [PortalAuth::class, 'logout'])->name('logout');
+        Route::get('dashboard', [Portal::class, 'dashboard'])->name('dashboard');
+        Route::get('consumptions', [Portal::class, 'consumptions'])->name('consumptions');
+        Route::get('active-members', [Portal::class, 'members'])->name('members');
+        Route::post('active-members/export', [Portal::class, 'exportMembers'])->middleware('throttle:portal-export')->name('members.export');
+        Route::prefix('api')->name('api.')->middleware('throttle:portal-api')->group(function () {
+            // POST (CSRF-protected): filter values such as diagnoses or names never appear in URLs or access logs.
+            Route::post('summary', [Portal::class, 'summary'])->name('summary');
+            Route::get('options', [Portal::class, 'options'])->name('options');
+            Route::post('claims', [Portal::class, 'claims'])->name('claims');
+            Route::post('members', [Portal::class, 'memberList'])->name('members');
+        });
+    });
+});
+
+/*
 | Public pages are registered twice: English at the root and Arabic under /ar.
 | Arabic route names are prefixed with "ar." — use lroute() to build URLs.
 */
-$reserved = '(?!(?:admin|livewire|filament|install|up|ar|sitemap|robots|storage|uploads|build|images|fonts|t|enquiry)(?:/|$))';
+$reserved = '(?!(?:admin|client|livewire|filament|install|up|ar|sitemap|robots|storage|uploads|build|images|fonts|t|enquiry)(?:/|$))';
 
 foreach (['ar' => 'ar', 'en' => ''] as $locale => $prefix) {
     Route::prefix($prefix)

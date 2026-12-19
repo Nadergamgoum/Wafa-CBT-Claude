@@ -80,6 +80,13 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('enq-m:'.$request->ip()),
             Limit::perHour(12)->by('enq-h:'.$request->ip()),
         ]);
+        // Client portal: login brute-force protection, API and export ceilings per signed-in user.
+        RateLimiter::for('portal-login', fn (Request $request) => [
+            Limit::perMinute(5)->by('pl-m:'.mb_strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perHour(30)->by('pl-h:'.$request->ip()),
+        ]);
+        RateLimiter::for('portal-api', fn (Request $request) => Limit::perMinute(120)->by('pa:'.($request->user('client')?->id ?? $request->ip())));
+        RateLimiter::for('portal-export', fn (Request $request) => Limit::perMinutes(10, 5)->by('pe:'.($request->user('client')?->id ?? $request->ip())));
         RateLimiter::for('tracking', fn (Request $request) => Limit::perMinute(90)->by('trk:'.$request->ip()));
 
         // Any content change invalidates the public read cache.

@@ -42,6 +42,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Corporate client analytics portal (/client) — separate accounts, cannot reach /admin.
+        'client' => [
+            'driver' => 'session',
+            'provider' => 'portal_client_users',
+        ],
     ],
 
     /*
@@ -62,6 +68,11 @@ return [
     */
 
     'providers' => [
+        'portal_client_users' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Portal\ClientUser::class,
+        ],
+
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),

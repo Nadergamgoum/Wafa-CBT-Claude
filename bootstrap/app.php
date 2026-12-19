@@ -16,7 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['locale' => SetLocale::class]);
+        $middleware->alias(['locale' => SetLocale::class, 'portal' => \App\Http\Middleware\PortalContext::class]);
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('client', 'client/*') ? route('client.login') : '/admin/login');
         // Global (not only the web group): legacy URLs such as /wp-login.php or /portfolio/a/b match no route.
         $middleware->prepend([SecurityHeaders::class, HandleRedirects::class]);
         $middleware->web(append: [MaintenanceMode::class]);

@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Filament\Resources\Portal\Clients;
+
+use App\Filament\Concerns\PortalAdminOnly;
+use App\Models\Portal\Client;
+use BackedEnum;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Support\Str;
+use UnitEnum;
+
+class ClientResource extends Resource
+{
+    use PortalAdminOnly;
+
+    protected static ?string $model = Client::class;
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-office-2';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Client portal';
+
+    protected static ?string $navigationLabel = 'Clients';
+
+    protected static ?string $modelLabel = 'portal client';
+
+    protected static ?int $navigationSort = 1;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Company profile')->columns(2)->schema([
+                TextInput::make('name')->required()->maxLength(120)->live(onBlur: true)
+                    ->afterStateUpdated(fn ($state, $set, $get) => $get('slug') ? null : $set('slug', Str::slug((string) $state))),
+                TextInput::make('name_ar')->label('Name — العربية')->maxLength(120)->extraInputAttributes(['dir' => 'rtl']),
+                TextInput::make('slug')->required()->maxLength(60)->alphaDash()->unique(ignoreRecord: true),
+                TextInput::make('currency')->required()->default('EGP')->length(3),
+                FileUpload::make('logo_path')->label('Client logo')->disk('media')->directory('portal/logos')->image()
+                    ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])->maxSize(2048)
+                    ->helperText('Upload only an authentic logo supplied or approved by the client. Leave empty to show the name with a neutral monogram.')
+                    ->columnSpanFull(),
+            ]),
+            Section::make('Access & privacy')->columns(2)->schema([
+                Toggle::make('is_active')->label('Portal access active')->default(true),
+                Toggle::make('is_demo')->label('Demo data (shows the DEMO banner)')->default(false),
+                Toggle::make('member_level_access')->label('Allow employee-level (identifiable) claim detail')
+                    ->helperText('Keep OFF until the client has confirmed in writing its authorisation, privacy basis and access policy. When off, client users see only aggregated, de-identified analytics.')
+                    ->default(false)->columnSpanFull(),
+                TextInput::make('small_group_threshold')->label('Small-group suppression (minimum members)')->numeric()->minValue(3)->maxValue(50)->default(5)->required()
+                    ->helperText('Diagnosis, ICD and medical-category groups with fewer distinct members are hidden from users without identity access.'),
+                Textarea::make('notes')->rows(3)->maxLength(2000)->columnSpanFull(),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('name')->searchable()->description(fn (Client $r) => $r->name_ar),
+            TextColumn::make('slug'),
+            TextColumn::make('users_count')->counts('users')->label('Users'),
+            IconColumn::make('is_active')->label('Active')->boolean(),
+            IconColumn::make('is_demo')->label('Demo')->boolean(),
+            IconColumn::make('member_level_access')->label('Identity access')->boolean(),
+            TextColumn::make('updated_at')->since(),
+        ])->defaultSort('name')->recordActions([EditAction::make()]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListClients::route('/'),
+            'create' => Pages\CreateClient::route('/create'),
+            'edit' => Pages\EditClient::route('/{record}/edit'),
+        ];
+    }
+}
