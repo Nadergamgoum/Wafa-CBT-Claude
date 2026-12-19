@@ -3,18 +3,23 @@
 @section('content')
 @php
     $identity = $user->may('member_identity');
-    $fresh = $consumptionFreshness;
     $filterKeys = ['plan', 'class', 'sub_category', 'coverage', 'medical_category', 'diagnosis', 'icd', 'provider', 'status', 'relation', 'member_status', 'gender'];
 @endphp
 <div class="pt-head">
     <div>
         <p class="pt-eyebrow">{{ $client->displayName() }} · {{ __('portal.title') }}</p>
         <h1>{{ __('portal.nav.'.$mode) }}</h1>
-        <p class="pt-meta">
-            <span class="pt-pill"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 8v5l4 2 .8-1.4-3.3-1.7V8H12zm0-6a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg>
-                {{ __('portal.freshness') }}: {{ $fresh ? $fresh->timezone('Africa/Cairo')->translatedFormat('j M Y') : __('portal.freshness_none') }}@if($fresh) <small>({{ __('portal.last_upload') }})</small>@endif</span>
+        <div class="pt-coverage" data-coverage>
+            <div class="pt-coverage__main">
+                <span class="pt-coverage__label">{{ __('portal.data_through') }}</span>
+                <strong data-cov="data_through_label">{{ $coverage['data_through_label'] ?? __('portal.not_published') }}</strong>
+            </div>
+            <dl class="pt-coverage__meta">
+                <div><dt>{{ __('portal.reporting_period') }}</dt><dd data-cov="period_label">{{ $coverage['period_label'] ?? '—' }}</dd></div>
+                <div><dt>{{ __('portal.last_updated') }}</dt><dd data-cov="updated_label">{{ $coverage['updated_label'] ?? '—' }}</dd></div>
+            </dl>
             <span class="pt-pill pt-pill--lock"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm9 14H6V10h12v10z"/></svg>{{ __('portal.view_only') }}</span>
-        </p>
+        </div>
     </div>
 </div>
 
@@ -56,6 +61,13 @@
 
 <div class="pt-state" data-state hidden></div>
 
+<section class="pt-nodata" data-nodata @if($coverage['has_data']) hidden @endif>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="40" height="40"><path fill="currentColor" d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5V5h14v14zM7 12h2v5H7v-5zm4-5h2v10h-2V7zm4 7h2v3h-2v-3z"/></svg>
+    <h2>{{ __('portal.no_data_title') }}</h2>
+    <p>{{ __('portal.no_data_text') }}</p>
+</section>
+
+<div class="pt-hasdata" data-hasdata @unless($coverage['has_data']) hidden @endunless>
 <section class="pt-kpis" data-kpis aria-live="polite">
     @foreach (['total', 'lines', 'members', 'avg_member'] as $k)
         <article class="pt-kpi pt-kpi--skeleton" data-kpi="{{ $k }}"><span class="pt-kpi__label">{{ __('portal.kpi.'.$k) }}</span><strong class="pt-kpi__value">&nbsp;</strong><span class="pt-kpi__sub">&nbsp;</span></article>
@@ -119,6 +131,7 @@
     <div class="pt-pager" data-pager><button type="button" class="pt-btn pt-btn--soft" data-page="prev">{{ __('portal.prev') }}</button><span data-page-label></span><button type="button" class="pt-btn pt-btn--soft" data-page="next">{{ __('portal.next') }}</button></div>
 </section>
 @endif
+</div>
 @endsection
 
 @push('config')
@@ -130,7 +143,7 @@
     'claimLines' => $user->may('claim_lines'),
     'endpoints' => ['summary' => route('client.api.summary'), 'options' => route('client.api.options'), 'claims' => route('client.api.claims')],
     'i18n' => ['kpi' => __('portal.kpi'), 'charts' => __('portal.charts'), 'f' => __('portal.f'), 'col' => __('portal.col'),
-        'loading' => __('portal.loading'), 'empty' => __('portal.empty'), 'error' => __('portal.error'), 'retry' => __('portal.retry'),
+        'loading' => __('portal.loading'), 'not_published' => __('portal.not_published'), 'empty' => __('portal.empty'), 'error' => __('portal.error'), 'retry' => __('portal.retry'),
         'suppressed_title' => __('portal.suppressed_title'), 'suppressed_text' => __('portal.suppressed_text'), 'records_sub' => __('portal.records_sub'),
         'page_of' => __('portal.page_of'), 'v' => __('portal.v'), 'yes' => __('portal.yes'), 'no' => __('portal.no'), 'any' => __('portal.any')],
 ])

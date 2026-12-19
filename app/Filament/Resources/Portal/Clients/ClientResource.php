@@ -51,7 +51,9 @@ class ClientResource extends Resource
             ]),
             Section::make('Access & privacy')->columns(2)->schema([
                 Toggle::make('is_active')->label('Portal access active')->default(true),
-                Toggle::make('is_demo')->label('Demo data (shows the DEMO banner)')->default(false),
+                Toggle::make('is_demo')->label('Synthetic demo client (shows the DEMO banner)')->default(false)
+                    ->visible(fn () => (bool) config('portal.demo_data'))
+                    ->helperText('Staging only. On Production demo clients cannot sign in.'),
                 Toggle::make('member_level_access')->label('Allow employee-level (identifiable) claim detail')
                     ->helperText('Keep OFF until the client has confirmed in writing its authorisation, privacy basis and access policy. When off, client users see only aggregated, de-identified analytics.')
                     ->default(false)->columnSpanFull(),

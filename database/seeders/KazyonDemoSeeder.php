@@ -33,6 +33,14 @@ class KazyonDemoSeeder extends Seeder
 
     public function run(): void
     {
+        // Synthetic data must never reach a real-data environment (Production): refuse unless explicitly allowed,
+        // and never convert a real client account into a demo one.
+        if (! config('portal.demo_data')) {
+            throw new \RuntimeException('Refused: PORTAL_DEMO_DATA is not enabled in this environment (demo data is for staging only).');
+        }
+        if (Client::query()->where('slug', 'kazyon')->where('is_demo', false)->exists()) {
+            throw new \RuntimeException('Refused: a real (non-demo) "kazyon" client exists here; demo data will not be mixed with it.');
+        }
         mt_srand(self::SEED);
 
         $client = Client::query()->updateOrCreate(['slug' => 'kazyon'], [
@@ -56,12 +64,17 @@ class KazyonDemoSeeder extends Seeder
             $claims = $this->claims($people);
 
             $now = now();
+            $received = \Illuminate\Support\Carbon::parse('2026-12-19 09:00', config('portal.timezone'))->utc();
+            $publishedAt = \Illuminate\Support\Carbon::parse('2026-12-19 12:00', config('portal.timezone'))->utc();
             $cb = ImportBatch::query()->create(['client_id' => $client->id, 'period_id' => $period->id, 'type' => 'consumption',
                 'status' => 'published', 'original_name' => 'Synthetic demo consumption (generated)', 'file_format' => 'generated',
-                'is_demo' => true, 'published_at' => $now]);
-            $mb = ImportBatch::query()->create(['client_id' => $client->id, 'period_id' => $period->id, 'type' => 'members',
+                'is_demo' => true, 'published_at' => $publishedAt, 'source_uploaded_at' => $received, 'import_mode' => 'incremental',
+                'reporting_start' => '2026-01-10', 'reporting_end' => self::CUTOFF, 'data_through' => self::CUTOFF,
+                'notes' => 'Synthetic demo dataset.']);
+            $mb = ImportBatch::query()->create(['client_id' => $client->id, 'period_id' => null, 'type' => 'members',
                 'status' => 'published', 'original_name' => 'Synthetic demo active members (generated)', 'file_format' => 'generated',
-                'is_demo' => true, 'published_at' => $now]);
+                'is_demo' => true, 'published_at' => $publishedAt, 'source_uploaded_at' => $received, 'as_of' => self::CUTOFF,
+                'notes' => 'Synthetic demo dataset.']);
 
             $rows = [];
             $total = 0.0;

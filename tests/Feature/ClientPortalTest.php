@@ -29,7 +29,7 @@ class ClientPortalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['portal.enabled' => true]);
+        config(['portal.enabled' => true, 'portal.demo_data' => true]);
         $this->seed(KazyonDemoSeeder::class);
         $this->kazyon = Client::where('slug', 'kazyon')->firstOrFail();
 
@@ -252,7 +252,8 @@ class ClientPortalTest extends TestCase
         @unlink($tmp);
 
         $period = Period::create(['client_id' => $this->other->id, 'name' => 'Import test', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31']);
-        $batch = ImportBatch::create(['client_id' => $this->other->id, 'period_id' => $period->id, 'type' => 'consumption', 'status' => 'staged', 'stored_path' => $path, 'original_name' => 'test.xlsx']);
+        $batch = ImportBatch::create(['client_id' => $this->other->id, 'period_id' => $period->id, 'type' => 'consumption', 'status' => 'staged', 'stored_path' => $path, 'original_name' => 'test.xlsx',
+            'reporting_start' => '2026-01-01', 'reporting_end' => '2026-12-15', 'data_through' => '2026-11-30']);
         $batch = Importer::stage($batch);
 
         $this->assertSame('xlsx', $batch->file_format);
@@ -268,7 +269,8 @@ class ClientPortalTest extends TestCase
         $this->assertSame(30, Claim::where('batch_id', $batch->id)->where('published', true)->count());
 
         // Uploading the same rows again does not double count.
-        $again = ImportBatch::create(['client_id' => $this->other->id, 'period_id' => $period->id, 'type' => 'consumption', 'status' => 'staged', 'stored_path' => $path, 'original_name' => 'again.xlsx']);
+        $again = ImportBatch::create(['client_id' => $this->other->id, 'period_id' => $period->id, 'type' => 'consumption', 'status' => 'staged', 'stored_path' => $path, 'original_name' => 'again.xlsx',
+            'reporting_start' => '2026-01-01', 'reporting_end' => '2026-12-15', 'data_through' => '2026-11-30']);
         $again = Importer::stage($again);
         $this->assertSame(30, $again->stats['rows_already_published']);
         $this->assertSame(0, $again->stats['rows_valid']);
@@ -287,7 +289,7 @@ class ClientPortalTest extends TestCase
         Storage::disk(Importer::DISK)->put($path, file_get_contents($tmp));
         @unlink($tmp);
 
-        $batch = Importer::stage(ImportBatch::create(['client_id' => $this->other->id, 'type' => 'members', 'status' => 'staged', 'stored_path' => $path, 'original_name' => 'members.xls']));
+        $batch = Importer::stage(ImportBatch::create(['client_id' => $this->other->id, 'type' => 'members', 'status' => 'staged', 'stored_path' => $path, 'original_name' => 'members.xls', 'as_of' => '2026-12-03']));
         $this->assertSame('tsv', $batch->file_format);
         $this->assertSame(20, $batch->stats['rows_valid']);
         $this->assertContains('NATIONAL ID #', $batch->stats['ignored_sensitive_headers']);

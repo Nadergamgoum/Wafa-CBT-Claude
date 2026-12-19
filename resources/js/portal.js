@@ -140,6 +140,11 @@ if (cfg) {
             try {
                 const data = await post(cfg.endpoints.summary, { ...filters, __signal: pending.signal });
                 last = data;
+                coverage(data.coverage);
+                const none = !!data.no_data;
+                $('[data-nodata]')?.toggleAttribute('hidden', !none);
+                $('[data-hasdata]')?.toggleAttribute('hidden', none);
+                if (none) return;
                 if (data.suppressed) {
                     showState('suppressed', `<strong>${esc(cfg.i18n.suppressed_title)}</strong><span>${esc(t(cfg.i18n.suppressed_text, { k: data.threshold }))}</span>`);
                     kpis(null);
@@ -158,6 +163,14 @@ if (cfg) {
                 document.body.classList.remove('pt-loading');
                 $$('.pt-kpi--skeleton').forEach((k) => k.classList.remove('pt-kpi--skeleton'));
             }
+        }
+
+        function coverage(c) {
+            if (!c) return;
+            $$('[data-cov]').forEach((el) => {
+                const k = el.dataset.cov;
+                el.textContent = c[k] || (k === 'data_through_label' ? cfg.i18n.not_published : '—');
+            });
         }
 
         function kpis(d) {
@@ -234,7 +247,7 @@ if (cfg) {
                     scales: {
                         x: { reverse: rtl, grid: { display: false } },
                         y: { position: rtl ? 'right' : 'left', grid: { color: C.grid }, ticks: { callback: (x) => compact(x) } },
-                        y1: { position: rtl ? 'left' : 'right', grid: { display: false }, ticks: { callback: (x) => nf.format(x) } },
+                        y1: { position: rtl ? 'left' : 'right', grid: { display: false }, beginAtZero: true, ticks: { precision: 0, callback: (x) => nf.format(x) } },
                     },
                     plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } },
                         tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.datasetIndex === 0 ? money(c.raw) : nf.format(c.raw)}` } } },

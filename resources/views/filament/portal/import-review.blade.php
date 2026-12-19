@@ -9,6 +9,16 @@
     $cols = array_values(array_intersect(array_keys($fields), array_keys($map)));
     $money = fn ($v) => number_format((float) $v, 2);
     $box = 'rounded-xl border border-gray-200 dark:border-white/10 p-4';
+    $tz = config('portal.timezone');
+    $checks = \App\Portal\Import\Importer::dateChecks($b);
+    $rowsQ = fn () => $model::query()->where('batch_id', $b->id);
+    $affected = [];
+    if ($b->type === 'consumption' && $preview->isNotEmpty()) {
+        foreach (['class' => 'Class', 'relation' => 'Relation', 'medical_category' => 'Medical category', 'sub_category' => 'Sub-category', 'diagnosis' => 'Diagnosis (top 8)'] as $col => $lab) {
+            $affected[$lab] = $rowsQ()->toBase()->selectRaw("COALESCE($col, '(blank)') as v, COUNT(*) as n, SUM(amount) as a")->groupBy($col)->orderByDesc('a')->limit(8)->get();
+        }
+        $empCount = $rowsQ()->distinct()->count('staff_no');
+    }
     $reconciles = abs(($s['amount_source_total'] ?? 0) - ($s['amount_staged'] ?? 0) - ($s['amount_excluded'] ?? 0)) < 0.01;
 @endphp
 <style>
@@ -25,6 +35,36 @@
         <div class="bx"><div class="mut">Rows</div><div class="b">{{ number_format($s['rows_valid'] ?? 0) }} valid of {{ number_format($s['rows_total'] ?? 0) }}</div><div class="mut">{{ number_format($s['rows_invalid'] ?? 0) }} invalid · {{ number_format($s['rows_already_published'] ?? 0) }} already published · {{ number_format($s['duplicates_in_file'] ?? 0) }} repeated in file</div></div>
     </div>
 
+
+    <div class="g g2">
+        <div class="bx">
+            <div class="h">Reporting dates</div>
+            <table><tbody>
+            @if ($b->type === 'consumption')
+                <tr><td>Insurance policy</td><td class="r">{{ $b->period?->name ?? '—' }}{{ $b->period?->policy_number ? ' · '.$b->period->policy_number : '' }}</td></tr>
+                <tr><td>Policy dates</td><td class="r">{{ $b->period?->starts_on?->format('d M Y') ?? '—' }} – {{ $b->period?->ends_on?->format('d M Y') ?? '—' }}</td></tr>
+                <tr><td>Reporting period</td><td class="r">{{ $b->reporting_start?->format('d M Y') ?? '—' }} – {{ $b->reporting_end?->format('d M Y') ?? '—' }}</td></tr>
+                <tr><td class="b">Consumption data through</td><td class="r b">{{ $b->data_through?->format('d M Y') ?? 'Not set' }}</td></tr>
+                <tr><td>Upload type</td><td class="r">{{ $b->import_mode === 'replace' ? 'Replacement / correction' : 'Incremental' }}</td></tr>
+                <tr><td>Claim dates in this file</td><td class="r">{{ $checks['claim_min'] ?? '—' }} → {{ $checks['claim_max'] ?? '—' }}</td></tr>
+            @else
+                <tr><td class="b">Members list as of</td><td class="r b">{{ $b->as_of?->format('d M Y') ?? 'Not set' }}</td></tr>
+            @endif
+                <tr><td>File received / uploaded at</td><td class="r">{{ $b->source_uploaded_at?->timezone($tz)->format('d M Y H:i') ?? '—' }}</td></tr>
+                <tr><td>Published at</td><td class="r">{{ $b->published_at?->timezone($tz)->format('d M Y H:i') ?? 'Not published' }}</td></tr>
+                @if ($b->status === 'published' && ($s['replaced_rows'] ?? 0))<tr><td>Replaced published claims</td><td class="r">{{ number_format($s['replaced_rows']) }} lines · {{ $money($s['replaced_amount'] ?? 0) }}</td></tr>@endif
+            </tbody></table>
+            @if ($b->notes)<div class="mut" style="margin-top:.5rem">Notes: {{ $b->notes }}</div>@endif
+            <div class="mut xs" style="margin-top:.5rem">Times in {{ $tz }}. Use “Edit reporting dates” to correct these values; every change is audited.</div>
+        </div>
+        <div class="bx">
+            <div class="h">Date checks</div>
+            @if (! $checks['blocking'] && ! $checks['warnings'])<div class="ok b">All dates are consistent.</div>@endif
+            @foreach ($checks['blocking'] as $m)<div class="bad" style="margin-bottom:.35rem">⛔ {{ $m }}</div>@endforeach
+            @foreach ($checks['warnings'] as $m)<div style="color:#b45309;margin-bottom:.35rem">⚠ {{ $m }}</div>@endforeach
+            @if ($checks['blocking'])<div class="mut xs">Publication is blocked until these are resolved.</div>@endif
+        </div>
+    </div>
     @if ($b->type === 'consumption')
     <div class="bx">
         <div class="h">Reconciliation ({{ $b->client?->currency ?? 'EGP' }})</div>
@@ -41,6 +81,19 @@
     </div>
     @endif
 
+
+    @if ($affected)
+    <div class="bx">
+        <div class="h">Affected data review — {{ number_format($s['distinct_members'] ?? 0) }} members, {{ number_format($empCount ?? 0) }} staff numbers</div>
+        <div class="g g3">
+        @foreach ($affected as $lab => $rows)
+            <div><div class="b" style="margin-bottom:.25rem">{{ $lab }}</div><table><tbody>
+            @foreach ($rows as $r)<tr><td>{{ \Illuminate\Support\Str::limit($r->v, 38) }}</td><td class="r mono">{{ number_format($r->n) }}</td><td class="r mono">{{ $money($r->a) }}</td></tr>@endforeach
+            </tbody></table></div>
+        @endforeach
+        </div>
+    </div>
+    @endif
     <div class="g g2">
         <div class="bx">
             <div class="h">Column mapping</div>

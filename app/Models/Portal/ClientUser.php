@@ -43,7 +43,7 @@ class ClientUser extends Authenticatable
 
     public function may(string $ability): bool
     {
-        if (! $this->is_active || ! $this->client?->is_active) {
+        if (! $this->is_active || ! $this->client?->usable()) {
             return false;
         }
         if ($ability === 'member_identity' && ! $this->client->member_level_access) {

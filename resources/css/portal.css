@@ -87,6 +87,27 @@ body.pt.is-rtl { font-family: var(--font-ar); }
 .pt-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink-2); font-size: .8rem; }
 .pt-pill small { color: var(--muted); }
 .pt-pill--lock { background: var(--navy-50); border-color: transparent; color: var(--navy); }
+.pt-short { display: none; }
+[dir="rtl"] .pt-chipbtn--out svg { transform: scaleX(-1); }
+
+/* Reporting coverage: "Consumption data through" is the headline date; update time and period are secondary. */
+.pt-coverage { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.25rem; margin: .75rem 0 0; padding: .7rem 1rem; background: var(--card);
+  border: 1px solid var(--line); border-inline-start: 4px solid var(--teal); border-radius: var(--radius); }
+.pt-coverage__main { display: flex; flex-direction: column; line-height: 1.25; }
+.pt-coverage__label { font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+[dir="rtl"] .pt-coverage__label { letter-spacing: 0; text-transform: none; }
+.pt-coverage__main strong { font-size: 1.15rem; color: var(--navy-900); }
+.pt-coverage__meta { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin: 0; }
+.pt-coverage__meta div { display: flex; flex-direction: column; line-height: 1.3; }
+.pt-coverage__meta dt { font-size: .74rem; color: var(--muted); }
+.pt-coverage__meta dd { margin: 0; font-size: .88rem; color: var(--ink-2); font-weight: 500; }
+.pt-coverage .pt-pill--lock { margin-inline-start: auto; }
+
+.pt-nodata { display: grid; justify-items: center; gap: .5rem; text-align: center; padding: 3rem 1.25rem; margin: 1rem 0; background: var(--card);
+  border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
+.pt-nodata svg { color: var(--teal); }
+.pt-nodata h2 { margin: 0; font-size: 1.1rem; color: var(--navy-900); max-width: 34rem; }
+.pt-nodata p { margin: 0; max-width: 34rem; font-size: .9rem; }
 
 /* Buttons & fields */
 .pt-btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 40px; padding: .5rem 1rem; border-radius: var(--radius-sm);
@@ -231,6 +252,14 @@ body.pt.is-rtl { font-family: var(--font-ar); }
   .pt-top { padding: .55rem .75rem; gap: .5rem; }
   .pt-top__wafa { height: 28px; }
   .pt-top__sep, .pt-user__name, .pt-client__text small { display: none; }
+  .pt-top__brand { flex: 1 1 auto; gap: .55rem; }
+  .pt-top__tools { flex: none; gap: .35rem; }
+  .pt-long { display: none; }
+  .pt-short { display: inline; }
+  .pt-chipbtn--lang, .pt-chipbtn--out { min-width: 36px; height: 36px; padding: 0 .55rem; justify-content: center; }
+  .pt-client__text strong { font-size: .95rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pt-coverage { padding: .6rem .8rem; }
+  .pt-coverage .pt-pill--lock { margin-inline-start: 0; }
   .pt-client__mono { width: 32px; height: 32px; font-size: .82rem; }
   .pt-chipbtn { min-height: 34px; padding: .3rem .6rem; font-size: .78rem; }
   .pt-user { display: none; }
@@ -254,4 +283,10 @@ body.pt.is-rtl { font-family: var(--font-ar); }
 }
 @media (max-width: 380px) {
   .pt-more__grid { grid-template-columns: minmax(0, 1fr); }
+  .pt-top__wafa { height: 24px; }
+}
+@media (max-width: 420px) {
+  /* Give the client name the room: the initials badge repeats it anyway. */
+  .pt-client__mono { display: none; }
+  .pt-client__text strong { font-size: .86rem; }
 }

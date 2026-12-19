@@ -3,10 +3,19 @@
 return [
     /*
     | The corporate client analytics portal (/client) is OFF unless PORTAL_ENABLED=true is set in .env.
-    | It is enabled on Stage2 only; Production keeps it off until explicitly approved.
     */
     'enabled' => (bool) env('PORTAL_ENABLED', false),
 
-    // Detail table page sizes and the export ceiling for the Active Members list.
+    /*
+    | Synthetic demonstration data. Only a development/staging copy may set PORTAL_DEMO_DATA=true.
+    | When false (Production), the demo seeder refuses to run, demo clients cannot sign in and the
+    | "demo data" switch is hidden in Admin, so illustrative figures can never appear as real data.
+    */
+    'demo_data' => (bool) env('PORTAL_DEMO_DATA', false),
+
+    // Export ceiling for the Active Members list (the only export in the portal).
     'members_export_max_rows' => 20000,
+
+    // Time zone used for reporting dates and "last updated" stamps shown to clients and admins.
+    'timezone' => 'Africa/Cairo',
 ];

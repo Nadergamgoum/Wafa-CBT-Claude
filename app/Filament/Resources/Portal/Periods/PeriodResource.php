@@ -26,9 +26,9 @@ class PeriodResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Client portal';
 
-    protected static ?string $navigationLabel = 'Policy periods';
+    protected static ?string $navigationLabel = 'Insurance policies';
 
-    protected static ?string $modelLabel = 'policy period';
+    protected static ?string $modelLabel = 'insurance policy';
 
     protected static ?int $navigationSort = 3;
 
@@ -36,10 +36,11 @@ class PeriodResource extends Resource
     {
         return $schema->columns(2)->components([
             Select::make('client_id')->label('Client')->relationship('client', 'name')->required()->native(false),
-            TextInput::make('name')->required()->maxLength(120)->placeholder('Policy year 2026'),
+            TextInput::make('name')->label('Policy name')->required()->maxLength(120)->placeholder('Medical policy 2026'),
             TextInput::make('policy_number')->maxLength(60),
-            DatePicker::make('starts_on')->required(),
-            DatePicker::make('ends_on')->required()->afterOrEqual('starts_on'),
+            DatePicker::make('starts_on')->label('Policy start (inception)')->required(),
+            DatePicker::make('ends_on')->label('Policy end (expiry)')->required()->afterOrEqual('starts_on')
+                ->helperText('The policy term. Consumption coverage ("Data through") is entered on each data import, not here.'),
         ]);
     }
 
@@ -49,8 +50,8 @@ class PeriodResource extends Resource
             TextColumn::make('client.name')->label('Client'),
             TextColumn::make('name')->searchable(),
             TextColumn::make('policy_number'),
-            TextColumn::make('starts_on')->date(),
-            TextColumn::make('ends_on')->date(),
+            TextColumn::make('starts_on')->label('Policy start')->date('d M Y'),
+            TextColumn::make('ends_on')->label('Policy expiry')->date('d M Y'),
         ])->filters([SelectFilter::make('client_id')->label('Client')->relationship('client', 'name')])
             ->defaultSort('starts_on', 'desc')->recordActions([EditAction::make()]);
     }

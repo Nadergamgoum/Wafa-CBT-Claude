@@ -37,13 +37,13 @@
             @else
                 <span class="pt-client__mono" aria-hidden="true">{{ $client?->initials() }}</span>
             @endif
-            <span class="pt-client__text"><strong>{{ $client?->displayName() }}</strong><small>{{ __('portal.title') }}</small></span>
+            <span class="pt-client__text"><strong title="{{ $client?->displayName() }}">{{ $client?->displayName() }}</strong><small>{{ __('portal.title') }}</small></span>
         </span>
     </div>
     <div class="pt-top__tools">
-        <a class="pt-chipbtn" href="{{ route('client.locale', $rtl ? 'en' : 'ar') }}" lang="{{ $rtl ? 'en' : 'ar' }}">{{ __('portal.language') }}</a>
+        <a class="pt-chipbtn pt-chipbtn--lang" href="{{ route('client.locale', $rtl ? 'en' : 'ar') }}" lang="{{ $rtl ? 'en' : 'ar' }}" aria-label="{{ __('portal.language') }}"><span class="pt-long">{{ __('portal.language') }}</span><span class="pt-short" aria-hidden="true">{{ $rtl ? 'EN' : 'ع' }}</span></a>
         <span class="pt-user" title="{{ $user?->email }}"><span class="pt-user__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user?->name ?? '?', 0, 1)) }}</span><span class="pt-user__name">{{ $user?->name }}</span></span>
-        <form method="post" action="{{ route('client.logout') }}">@csrf<button class="pt-chipbtn pt-chipbtn--ghost" type="submit">{{ __('portal.sign_out') }}</button></form>
+        <form method="post" action="{{ route('client.logout') }}">@csrf<button class="pt-chipbtn pt-chipbtn--ghost pt-chipbtn--out" type="submit" aria-label="{{ __('portal.sign_out') }}"><svg class="pt-short" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M10 17v-2h4V9h-4V7l-5 5 5 5zm9-14H12v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span class="pt-long">{{ __('portal.sign_out') }}</span></button></form>
     </div>
 </header>
 <div class="pt-body">

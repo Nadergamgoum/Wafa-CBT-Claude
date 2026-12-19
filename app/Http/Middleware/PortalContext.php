@@ -18,7 +18,7 @@ class PortalContext
         abort_unless(config('portal.enabled'), 404);
 
         $user = auth('client')->user();
-        if ($user && (! $user->is_active || ! $user->client?->is_active)) {
+        if ($user && (! $user->is_active || ! $user->client?->usable())) {
             auth('client')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

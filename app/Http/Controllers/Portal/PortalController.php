@@ -7,6 +7,7 @@ use App\Models\Portal\AuditLog;
 use App\Models\Portal\Member;
 use App\Portal\ClaimAnalytics;
 use App\Portal\ClaimFilters;
+use App\Portal\Coverage;
 use App\Portal\MemberQuery;
 use App\Portal\Spreadsheet\XlsxWriter;
 use Illuminate\Http\Request;
@@ -27,8 +28,8 @@ class PortalController extends Controller
             'user' => $user,
             'client' => $client,
             'periods' => $client->periods()->get(['id', 'name', 'policy_number', 'starts_on', 'ends_on']),
-            'consumptionFreshness' => $client->lastPublished('consumption')?->published_at,
-            'membersFreshness' => $client->lastPublished('members')?->published_at,
+            'coverage' => Coverage::forClient($client),
+            'membersInfo' => Coverage::members($client),
         ];
     }
 
@@ -58,7 +59,13 @@ class PortalController extends Controller
         abort_unless($request->user('client')->may('dashboard'), 403);
         $filters = ClaimFilters::fromRequest($request);
 
-        return response()->json((new ClaimAnalytics($filters))->summary() + ['filters' => array_keys($filters->values)]);
+        $coverage = Coverage::forClient($request->user('client')->client, isset($filters->values['period']) ? (int) $filters->values['period'] : null);
+        if (! $coverage['has_data']) {
+            // Nothing approved yet for this client / policy: never show zero-valued KPIs as if they were real figures.
+            return response()->json(['no_data' => true, 'coverage' => $coverage, 'filters' => array_keys($filters->values)]);
+        }
+
+        return response()->json((new ClaimAnalytics($filters))->summary() + ['no_data' => false, 'coverage' => $coverage, 'filters' => array_keys($filters->values)]);
     }
 
     public function options(Request $request)

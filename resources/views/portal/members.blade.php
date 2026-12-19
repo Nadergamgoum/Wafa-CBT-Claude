@@ -5,7 +5,7 @@
     <div>
         <p class="pt-eyebrow">{{ $client->displayName() }} · {{ __('portal.members_sub') }}</p>
         <h1>{{ __('portal.members_title') }}</h1>
-        <p class="pt-meta"><span class="pt-pill">{{ __('portal.freshness') }}: {{ $membersFreshness ? $membersFreshness->timezone('Africa/Cairo')->translatedFormat('j M Y') : __('portal.freshness_none') }}</span></p>
+        <div class="pt-coverage"><div class="pt-coverage__main"><span class="pt-coverage__label">{{ __('portal.members_as_of') }}</span><strong>{{ $membersInfo['as_of_label'] ?? __('portal.not_published') }}</strong></div><dl class="pt-coverage__meta"><div><dt>{{ __('portal.last_updated') }}</dt><dd>{{ $membersInfo['updated_label'] ?? '—' }}</dd></div></dl></div>
     </div>
     @if ($user->may('members_export'))
         <div class="pt-head__actions"><form method="post" action="{{ route('client.members.export') }}" data-export>@csrf
