@@ -27,6 +27,34 @@ in Stage2's `.env` only (previous `.env` copy: `~/backups/env-before-portal-*`).
 `patch-20261219-191902-stage2.wafa-cbt.com/` (files + database) and `patch-20261219-193702-stage2.wafa-cbt.com/`.
 **Production is unchanged** (still `01730b2`, `/client/*` → 404). See [CLIENT-PORTAL.md](CLIENT-PORTAL.md).
 
+## Client portal on Production, real-data mode (19 Dec 2026, 20:58 UTC)
+
+Production runs the client portal in **real-data mode**:
+- Code `3780651`; package `41337b9f`, which contains no seeder and no demo data; launcher `6771175`.
+- Two portal migrations ran on Production's own database.
+- `.env` has `PORTAL_ENABLED=true`; `PORTAL_DEMO_DATA` is not set.
+- An empty real client `kazyon` was provisioned: no users, no data, employee-level detail off.
+
+**Backups**
+- `full-20261219-205802-wafa-cbt.com/`: database, wafa-app including `.env`, and public_html. Verified by table count, dump marker and SHA256SUMS.
+- `patch-20261219-205815-wafa-cbt.com/`: replaced files and database.
+- `env-before-portal-20261219-205802-wafa-cbt.com`.
+
+**Gates passed**
+- Baseline check (Production was `01730b2`).
+- `portal:status` OK, with 0 synthetic markers.
+- 0 claims, members, imports or users.
+- CMS content digest identical before and after the release.
+- All 40 public sitemap URLs return 200, with the same public assets, still indexable and no portal URLs in the sitemap.
+
+**Live checks**
+- A temporary QA user, removed afterwards, confirmed the empty state in EN/AR at 360/390/430/1440px.
+- Viewer restrictions return 403 for members, claim records and export.
+
+Stage2 received the same code first:
+- patch `162b04e`, launcher `9d74c03`, backup `patch-20261219-204202-stage2.wafa-cbt.com/`;
+- it keeps the synthetic demo with `PORTAL_DEMO_DATA=true`.
+
 ## Releases
 
 | Date | What | Commits | Where |
@@ -45,6 +73,7 @@ in Stage2's `.env` only (previous `.env` copy: `~/backups/env-before-portal-*`).
 | 17 Dec 2026 | Maintenance documentation (`docs/maintenance/`) | `1ddf437` | repository only |
 | 17 Dec 2026 | Housekeeping: verified test enquiries removed (Production #7, Stage2 #1 and #2; rows exported privately first); APP_KEY rotation plan documented; final acceptance record | `406d25f`, `8b31e0d`, closure commit | server data clean-up only, no code deployed |
 | 19 Dec 2026 | Multi-client medical insurance analytics portal (Kazyon synthetic demo), Super Admin import pipeline, 22 feature tests | `f4a91fb` (launcher `2dd3e52`), `f54bc1a` (launcher `e9ca5e2`) | **Stage2 only** 19:19 and 19:37 (backups `patch-20261219-19*`) |
+| 19 Dec 2026 | Portal real-data mode: reporting dates / Data through, correction uploads, audited date edits, mobile header fix, 16 more tests | `3780651`; Stage2 `9d74c03`, Production package `41337b9`, launcher `6771175` | Stage2 20:42, **Production 20:58** (backups `patch-20261219-204202-stage2…`, `full-20261219-205802-wafa-cbt.com/`, `patch-20261219-205815-wafa-cbt.com/`) |
 
 ## How to add an entry
 
