@@ -94,13 +94,13 @@ class ClientPortalRealDataTest extends TestCase
     {
         $u = $this->user();
         $this->actingAs($u, 'client')->get('/client/dashboard')->assertOk()
-            ->assertSee('No consumption data has been published for this reporting period.')
+            ->assertSee('No consumption data has been published yet.')
             ->assertDontSee('DEMO DATA')->assertSee('Not yet published');
         $this->actingAs($u, 'client')->postJson('/client/api/summary')->assertOk()->assertJson(['no_data' => true])->assertJsonMissingPath('kpis');
 
         $this->stage(); // staged, not approved: still nothing visible
         $this->actingAs($u, 'client')->postJson('/client/api/summary')->assertJson(['no_data' => true]);
-        $this->assertSame(0, $this->actingAs($u, 'client')->postJson('/client/api/claims')->json('total'));
+        $this->actingAs($u, 'client')->postJson('/client/api/people', ['q' => 'TEST'])->assertForbidden(); // employee-level detail not enabled
     }
 
     public function test_data_through_is_shown_after_approval_but_never_upload_or_publication_times(): void
@@ -108,12 +108,12 @@ class ClientPortalRealDataTest extends TestCase
         $b = $this->stage();
         Importer::publish($b, null, '2026-12-19 12:30:00');
         $u = $this->user();
-        $r = $this->actingAs($u, 'client')->postJson('/client/api/summary')->assertOk()->json();
+        $r = $this->actingAs($u, 'client')->postJson('/client/api/overview')->assertOk()->json();
         $this->assertFalse($r['no_data']);
         $this->assertSame('2026-12-15', $r['coverage']['data_through']);
         $this->assertSame('15 December 2026', $r['coverage']['data_through_label']);
         $this->assertArrayNotHasKey('updated_label', $r['coverage']); // publication history is admin-only
-        $this->assertSame('1 Jan 2026 – 15 Dec 2026', $r['coverage']['period_label']);
+        $this->assertArrayNotHasKey('period_label', $r['coverage']); // V3: no policy / reporting period on client pages
         $this->actingAs($u, 'client')->get('/client/dashboard')->assertSee('Consumption through')->assertSee('15 December 2026')
             ->assertDontSee('31 Dec 2026') // never the policy expiry
             ->assertDontSee('Last updated')->assertDontSee('14:30');
@@ -244,13 +244,12 @@ class ClientPortalRealDataTest extends TestCase
     {
         Importer::publish($this->stage());
         $u = $this->user('client_admin');
-        $lines = $this->actingAs($u, 'client')->postJson('/client/api/claims')->json();
-        $this->assertArrayNotHasKey('member_name', $lines['data'][0]);
-        $this->assertArrayNotHasKey('diagnosis', $lines['data'][0]);
-        $s = $this->actingAs($u, 'client')->postJson('/client/api/summary')->json();
-        $this->assertEmpty($s['charts']['top_members'] ?? []);
-        $this->actingAs($u, 'client')->postJson('/client/api/claims', ['employee' => 'TEST PERSON 1'])->assertOk(); // ignored, not an error
-        $this->assertSame(30, $this->actingAs($u, 'client')->postJson('/client/api/claims', ['employee' => 'TEST PERSON 1'])->json('total'));
+        // Employee-level detail is off until WAFA enables it for the client: no person search or records.
+        $this->actingAs($u, 'client')->postJson('/client/api/people', ['q' => 'TEST PERSON'])->assertForbidden();
+        $this->actingAs($u, 'client')->postJson('/client/api/person/claims')->assertForbidden();
+        $s = $this->actingAs($u, 'client')->postJson('/client/api/summary', ['employee' => 'TEST PERSON 1'])->assertOk()->json(); // ignored, not an error
+        $this->assertSame(30, $s['kpis']['lines']);
+        $this->assertArrayNotHasKey('top_members', $s['charts']);
     }
 
     public function test_status_command_passes_in_real_mode_and_fails_on_synthetic_markers(): void

@@ -15,12 +15,12 @@ use Illuminate\Support\Facades\Validator;
 class MemberQuery
 {
     public const EXPORT_COLUMNS = ['member_no', 'staff_no', 'name', 'relation', 'gender', 'age', 'plan', 'class', 'branch',
-        'is_employee', 'first_eligibility_date', 'start_date', 'expiry_date', 'endorsement_reason'];
+        'is_employee', 'first_eligibility_date', 'start_date', 'expiry_date'];
 
     public const FILTERS = ['plan', 'class', 'relation', 'gender', 'branch'];
 
     public const COLUMNS = ['member_no', 'staff_no', 'name', 'relation', 'gender', 'age', 'plan', 'class', 'branch', 'start_date',
-        'expiry_date', 'first_eligibility_date', 'is_employee', 'endorsement_reason'];
+        'expiry_date', 'first_eligibility_date', 'is_employee'];
 
     public array $values = [];
 
@@ -64,7 +64,7 @@ class MemberQuery
         }
         if (isset($this->values['q'])) {
             $term = '%'.ClaimFilters::like($this->values['q']).'%';
-            $cols = array_values(array_filter(['name', 'staff_no', 'member_no'], fn ($c) => $this->fields->allows('members', $c, 'searchable')));
+            $cols = array_values(array_filter(['name', 'staff_no', 'member_no', 'class', 'branch'], fn ($c) => $this->fields->allows('members', $c, 'searchable')));
             $cols ? $q->where(function (Builder $w) use ($cols, $term) {
                 foreach ($cols as $c) {
                     $w->orWhere($c, 'like', $term);

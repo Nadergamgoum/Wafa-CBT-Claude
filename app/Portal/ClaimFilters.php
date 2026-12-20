@@ -20,7 +20,7 @@ class ClaimFilters
     public const DIMENSIONS = [
         'plan' => 'plan', 'class' => 'class', 'sub_category' => 'sub_category', 'coverage' => 'coverage_code',
         'medical_category' => 'medical_category', 'icd' => 'icd_code', 'diagnosis' => 'diagnosis', 'provider' => 'provider',
-        'status' => 'claim_status', 'relation' => 'relation', 'member_status' => 'member_status', 'gender' => 'gender',
+        'status' => 'claim_status', 'relation' => 'relation', 'gender' => 'gender',
     ];
 
     /** Filters that narrow to medical conditions (small-group suppression applies). */

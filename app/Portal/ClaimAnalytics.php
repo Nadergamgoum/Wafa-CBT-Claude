@@ -3,15 +3,18 @@
 namespace App\Portal;
 
 use App\Models\Portal\Claim;
-use App\Models\Portal\Member;
+use App\Models\Portal\Period;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * All dashboard figures are computed from the same filtered set of published consumption rows, so KPI cards,
- * charts and the drill-down table always agree. Amounts include published offline ESTIMATES (approved by WAFA);
- * line counts are actual insurer lines only, so estimates never inflate claim counts. No limits, budgets or loss
- * ratios are invented. Fields hidden by the admin's field-visibility settings are never selected or returned.
+ * Client analytics computed from ONE filtered set of published consumption rows, so every KPI, chart and table on a
+ * page reconciles to the same total. Amounts include published offline ESTIMATES (approved by WAFA); transaction
+ * counts are actual insurer lines only. "Paid transactions" are actual lines with a non-zero amount; zero-value lines
+ * are counted separately (they never change a total). No limits, budgets, loss ratios or enrolment figures are
+ * invented, and fields hidden by the admin's visibility settings are never selected or returned. Employee status is
+ * never used to include or exclude rows and is never returned.
  */
 class ClaimAnalytics
 {
@@ -20,14 +23,23 @@ class ClaimAnalytics
     /** Actual (insurer) lines only. */
     public const LINES = 'SUM(CASE WHEN is_estimate = 0 THEN 1 ELSE 0 END)';
 
-    /** Chart key => consumption field governing it. */
-    public const CHART_FIELDS = ['sub_category' => 'sub_category', 'plan' => 'plan', 'class' => 'class', 'coverage' => 'coverage',
-        'medical_category' => 'medical_category', 'provider' => 'provider', 'diagnosis_cost' => 'diagnosis', 'diagnosis_freq' => 'diagnosis',
-        'icd' => 'icd', 'status' => 'status', 'relation' => 'relation', 'member_status' => 'member_status'];
+    /** Actual lines with a paid (non-zero) amount. */
+    public const PAID = 'SUM(CASE WHEN is_estimate = 0 AND amount <> 0 THEN 1 ELSE 0 END)';
 
-    public function __construct(protected ClaimFilters $filters)
-    {
-    }
+    /** Actual lines with a zero amount. */
+    public const ZERO = 'SUM(CASE WHEN is_estimate = 0 AND amount = 0 THEN 1 ELSE 0 END)';
+
+    /** Distinct people with a paid (non-zero) line. */
+    public const CLAIMANTS = "COUNT(DISTINCT CASE WHEN amount <> 0 THEN COALESCE(member_no, staff_no, '') END)";
+
+    /** Chart key => consumption field governing it. */
+    public const CHART_FIELDS = ['sub_category' => 'sub_category', 'plan' => 'plan', 'class' => 'class', 'provider' => 'provider',
+        'diagnosis' => 'diagnosis', 'relation' => 'relation', 'medical_category' => 'medical_category'];
+
+    /** Cost bands (EGP per paid transaction) for the concentration chart. */
+    public const BANDS = [[0.01, 100], [100, 500], [500, 1000], [1000, 5000], [5000, 20000], [20000, null]];
+
+    public function __construct(protected ClaimFilters $filters) {}
 
     protected function base(): Builder
     {
@@ -49,112 +61,235 @@ class ClaimAnalytics
         return $this->filters->fields->allows('consumption', $field, 'visible');
     }
 
+    /** Totals for the current selection (paid transactions, zero-value lines, claimants, averages). */
+    public function totals(?Builder $q = null): array
+    {
+        $row = ($q ?? $this->base())->toBase()->selectRaw('COALESCE(SUM(amount),0) as total, '.self::LINES.' as line_count, '.self::PAID.' as paid, '.self::ZERO.' as zero, '
+            .self::CLAIMANTS.' as claimants, COUNT(DISTINCT staff_no) as employees, MIN(claim_date) as first_date, MAX(claim_date) as last_date')->first();
+        $total = (float) $row->total;
+        $paid = (int) $row->paid;
+        $claimants = (int) $row->claimants;
+
+        return [
+            'total' => round($total, 2), 'lines' => (int) $row->line_count, 'paid_lines' => $paid, 'zero_lines' => (int) $row->zero,
+            'claimants' => $claimants, 'employees' => (int) $row->employees,
+            'avg_line' => $paid ? round($total / $paid, 2) : 0, 'avg_member' => $claimants ? round($total / $claimants, 2) : 0,
+            'first_date' => $row->first_date ? substr((string) $row->first_date, 0, 10) : null,
+            'last_date' => $row->last_date ? substr((string) $row->last_date, 0, 10) : null,
+        ];
+    }
+
+    /** Small-group protection: a condition-specific selection reaching fewer than k people is not shown without identity permission. */
+    protected function suppressed(int $people): bool
+    {
+        return ! $this->identity() && $this->filters->hasSensitiveFilter() && $people > 0 && $people < $this->k();
+    }
+
+    /** Detailed Analysis (aggregated, for the current filters): no individual records. */
     public function summary(): array
     {
-        $row = $this->base()->toBase()->selectRaw(self::LINES.' as line_count, COALESCE(SUM(amount),0) as total, COUNT(DISTINCT '.self::MEMBER_KEY.') as members,
-            COUNT(DISTINCT staff_no) as employees, MIN(claim_date) as first_date, MAX(claim_date) as last_date')->first();
-
-        $members = (int) $row->members;
-        // Condition-specific selections that reach fewer than k people could identify someone: hide the figures.
-        if (! $this->identity() && $this->filters->hasSensitiveFilter() && $members > 0 && $members < $this->k()) {
+        $kpis = $this->totals();
+        if ($this->suppressed($kpis['claimants'])) {
             return ['suppressed' => true, 'threshold' => $this->k()];
         }
-
-        $total = (float) $row->total;
-        $lines = (int) $row->line_count;
-        $split = fn (string $where) => (float) $this->base()->whereRaw($where)->sum('amount');
-        $principal = (float) $this->base()->where('relation', 'PRINCIPAL')->sum('amount');
-        $dependent = (float) $this->base()->whereNotNull('relation')->where('relation', '!=', 'PRINCIPAL')->sum('amount');
-
-        $charts = [
-            'sub_category' => fn () => $this->breakdown('sub_category'),
-            'plan' => fn () => $this->breakdown('plan'),
-            'class' => fn () => $this->breakdown('class'),
-            'coverage' => fn () => $this->breakdown('coverage_code', 12),
-            'medical_category' => fn () => $this->breakdown('medical_category', 10, true),
-            'provider' => fn () => $this->breakdown('provider', 10),
-            'diagnosis_cost' => fn () => $this->breakdown('diagnosis', 10, true),
-            'diagnosis_freq' => fn () => $this->breakdown('diagnosis', 10, true, 'lines'),
-            'icd' => fn () => $this->breakdown('icd_code', 10, true),
-            'status' => fn () => $this->breakdown('claim_status'),
-            'relation' => fn () => $this->breakdown('relation'),
-            'member_status' => fn () => $this->breakdown('member_status'),
-        ];
-        $out = [];
-        foreach ($charts as $key => $fn) {
-            $out[$key] = $this->visible(self::CHART_FIELDS[$key]) ? $fn() : null;
+        $kpis += $this->relationSplit();
+        $charts = [];
+        foreach (['sub_category' => [8, false], 'provider' => [10, false], 'plan' => [8, false], 'class' => [8, false], 'diagnosis' => [10, true]] as $col => [$limit, $sens]) {
+            $charts[$col] = $this->visible(self::CHART_FIELDS[$col]) ? $this->breakdown($col, $limit, $sens) : null;
         }
-        $out['top_members'] = $this->identity() && $this->visible('member_name') ? $this->topMembers() : null;
 
         return [
             'suppressed' => false,
-            // Client-facing flag only (the note "may include estimated claims"); amounts and rules stay internal.
             'has_estimates' => $this->base()->where('is_estimate', true)->exists(),
-            'kpis' => [
-                'total' => round($total, 2),
-                'lines' => $lines,
-                'members' => $members,
-                'employees' => (int) $row->employees,
-                'avg_line' => $lines ? round($total / $lines, 2) : 0,
-                'avg_member' => $members ? round($total / $members, 2) : 0,
-                'principal' => round($principal, 2),
-                'dependent' => round($dependent, 2),
-                'inpatient' => round($split("(sub_category = 'In-Hospital' OR confinement_type IS NOT NULL)"), 2),
-                'chronic' => round((float) $this->base()->where('is_chronic', true)->sum('amount'), 2),
-                'emergency' => round((float) $this->base()->where('is_emergency', true)->sum('amount'), 2),
-                'first_date' => $row->first_date ? substr((string) $row->first_date, 0, 10) : null,
-                'last_date' => $row->last_date ? substr((string) $row->last_date, 0, 10) : null,
-            ],
-            'members_context' => $this->membersContext(),
+            'kpis' => $kpis,
             'monthly' => $this->monthly(),
-            'charts' => $out,
+            'charts' => $charts,
         ];
     }
 
-    /**
-     * Monthly consumption (amount + actual lines). When the rows belong to one insurance policy the months are the
-     * policy's insurance months (e.g. 25 Apr – 24 May); otherwise calendar months.
-     */
-    public function monthly(): array
+    /** Executive overview: curated KPIs, trends, cost drivers and concentration metrics for the whole published dataset. */
+    public function overview(): array
     {
-        $periodId = $this->filters->values['period'] ?? null;
-        if (! $periodId) {
-            $ids = $this->base()->toBase()->distinct()->limit(2)->pluck('period_id');
-            $periodId = $ids->count() === 1 ? $ids->first() : null;
-        }
-        $policy = $periodId ? \App\Models\Portal\Period::query()->find($periodId) : null;
-        $months = $policy?->months() ?? [];
-        if ($months && ! $this->base()->whereNull('month_index')->exists()) {
-            $byIndex = collect($months)->keyBy('index');
-            $locale = app()->getLocale();
+        $kpis = $this->totals() + $this->relationSplit();
+        $total = $kpis['total'] ?: 1.0;
+        $services = $this->visible('sub_category') ? $this->breakdown('sub_category', 12) : null;
+        $plans = $this->visible('plan') ? $this->breakdown('plan', 8) : null;
+        $classes = $this->visible('class') ? $this->breakdown('class', 8) : null;
+        // A single-class policy carries its benefit tiers in the plan: say so instead of showing a one-bar chart.
+        $classCount = $classes ? count($classes['items']) + ($classes['other']['groups'] ?? 0) : 0;
+        $top = fn (?array $b) => $b && $b['items'] ? $b['items'][0] + ['share' => round($b['items'][0]['total'] / $total * 100, 1)] : null;
 
-            return $this->base()->toBase()->selectRaw('month_index as m, SUM(amount) as total, '.self::LINES.' as line_count')
-                ->groupBy('month_index')->orderBy('month_index')->get()
-                ->map(fn ($r) => ['kind' => 'insurance', 'index' => (int) $r->m, 'month' => substr($byIndex[(int) $r->m]['start'] ?? '', 0, 7),
-                    'start' => $byIndex[(int) $r->m]['start'] ?? null, 'end' => $byIndex[(int) $r->m]['end'] ?? null,
-                    'label' => isset($byIndex[(int) $r->m]) ? InsuranceMonths::label($byIndex[(int) $r->m], $locale) : (string) $r->m,
-                    'total' => round((float) $r->total, 2), 'lines' => (int) $r->line_count])->all();
-        }
-        $expr = DB::connection()->getDriverName() === 'sqlite' ? "strftime('%Y-%m', claim_date)" : "DATE_FORMAT(claim_date, '%Y-%m')";
+        $inpatient = (clone $this->base())->where(fn ($w) => $w->where('sub_category', 'In-Hospital')->orWhereNotNull('confinement_type'))
+            ->toBase()->selectRaw('COALESCE(SUM(amount),0) as total, '.self::PAID.' as paid')->first();
 
-        return $this->base()->toBase()->selectRaw("$expr as m, SUM(amount) as total, ".self::LINES.' as line_count')
-            ->groupByRaw($expr)->orderByRaw($expr)->get()
-            ->map(fn ($r) => ['kind' => 'calendar', 'month' => $r->m, 'total' => round((float) $r->total, 2), 'lines' => (int) $r->line_count])->all();
+        return [
+            'has_estimates' => $this->base()->where('is_estimate', true)->exists(),
+            'kpis' => $kpis + [
+                'top_service' => $top($services),
+                'top_plan' => $top($plans),
+                'top_class' => $top($classes),
+                'class_count' => $classCount,
+                'single_class' => $classCount === 1 ? $classes['items'][0]['label'] : null,
+                'families' => $this->filters->user->client->familyEnabled()
+                    ? (int) $this->base()->toBase()->whereNotNull('family_key')->where('amount', '<>', 0)->distinct()->count('family_key') : null,
+                'inpatient' => ['total' => round((float) $inpatient->total, 2), 'paid_lines' => (int) $inpatient->paid,
+                    'share' => round((float) $inpatient->total / $total * 100, 1), 'line_share' => $kpis['paid_lines'] ? round((int) $inpatient->paid / $kpis['paid_lines'] * 100, 1) : 0],
+            ],
+            'monthly' => $this->monthly(),
+            'services' => $services,
+            'providers' => $this->visible('provider') ? $this->breakdown('provider', 10) + ['concentration' => $this->concentration('provider')] : null,
+            'plans' => $plans,
+            'classes' => $classCount > 1 ? $classes : null,
+            'diagnoses' => $this->visible('diagnosis') ? $this->breakdown('diagnosis', 10, true) : null,
+            'relation' => $this->visible('relation') ? $this->relationDetail() : null,
+            'bands' => $this->bands(),
+            'claimants' => $this->claimantConcentration(),
+        ];
+    }
+
+    /** Principal vs dependant amounts (relation labels as provided by the insurer). */
+    protected function relationSplit(): array
+    {
+        if (! $this->visible('relation')) {
+            return ['principal' => null, 'dependent' => null];
+        }
+        $r = $this->base()->toBase()->selectRaw("COALESCE(SUM(CASE WHEN relation = 'PRINCIPAL' THEN amount END),0) as p,
+            COALESCE(SUM(CASE WHEN relation IS NOT NULL AND relation <> 'PRINCIPAL' THEN amount END),0) as d")->first();
+
+        return ['principal' => round((float) $r->p, 2), 'dependent' => round((float) $r->d, 2)];
+    }
+
+    protected function relationDetail(): array
+    {
+        return $this->base()->toBase()->whereNotNull('relation')->selectRaw('relation as label, SUM(amount) as total, '.self::PAID.' as paid, '.self::CLAIMANTS.' as claimants')
+            ->groupBy('relation')->orderByDesc('total')->get()
+            ->map(fn ($r) => ['label' => (string) $r->label, 'total' => round((float) $r->total, 2), 'paid_lines' => (int) $r->paid, 'claimants' => (int) $r->claimants,
+                'avg_member' => $r->claimants ? round((float) $r->total / $r->claimants, 2) : 0])->all();
+    }
+
+    /** Share of consumption held by the top N values of $col, and how many values make up half of it. */
+    protected function concentration(string $col): array
+    {
+        $amounts = $this->base()->toBase()->whereNotNull($col)->where($col, '!=', '')->selectRaw('SUM(amount) as s')->groupBy($col)->orderByDesc('s')->pluck('s')->map(fn ($v) => (float) $v)->all();
+        $sum = array_sum($amounts) ?: 1.0;
+        $share = fn (int $n) => round(array_sum(array_slice($amounts, 0, $n)) / $sum * 100, 1);
+        $acc = 0.0;
+        $half = 0;
+        foreach ($amounts as $i => $a) {
+            $acc += $a;
+            if ($acc >= $sum / 2) {
+                $half = $i + 1;
+                break;
+            }
+        }
+        // Cumulative curve points for a Pareto chart (no labels: counts and shares only).
+        $curve = [];
+        foreach ([1, 3, 5, 10, 20, 50, 100, 200, 500] as $n) {
+            if ($n < count($amounts)) {
+                $curve[] = ['n' => $n, 'share' => $share($n)];
+            }
+        }
+        $curve[] = ['n' => count($amounts), 'share' => 100.0];
+
+        return ['count' => count($amounts), 'top1' => $share(1), 'top5' => $share(5), 'top10' => $share(10), 'half' => $half, 'curve' => $curve];
+    }
+
+    /** Paid transactions and amount by cost band per transaction. */
+    protected function bands(): array
+    {
+        $cases = [];
+        foreach (self::BANDS as $i => [$a, $b]) {
+            $cases[] = 'WHEN amount >= '.(float) $a.($b ? ' AND amount < '.(float) $b : '')." THEN $i";
+        }
+        $rows = $this->base()->toBase()->where('amount', '>', 0)->selectRaw('CASE '.implode(' ', $cases).' END as band, COUNT(*) as n, SUM(amount) as s')
+            ->groupBy('band')->get()->keyBy('band');
+        $n = max(1, $rows->sum('n'));
+        $s = max(0.01, $rows->sum(fn ($r) => (float) $r->s));
+
+        return array_map(fn ($i) => ['from' => self::BANDS[$i][0] < 1 ? 0 : self::BANDS[$i][0], 'to' => self::BANDS[$i][1],
+            'lines' => (int) ($rows[$i]->n ?? 0), 'total' => round((float) ($rows[$i]->s ?? 0), 2),
+            'line_share' => round((int) ($rows[$i]->n ?? 0) / $n * 100, 1), 'share' => round((float) ($rows[$i]->s ?? 0) / $s * 100, 1)], array_keys(self::BANDS));
+    }
+
+    /** Share of consumption from the highest-consuming 1 / 5 / 10 % of claimants (aggregate only; nobody is named). */
+    protected function claimantConcentration(): ?array
+    {
+        $amounts = $this->base()->toBase()->selectRaw('SUM(amount) as s')->groupByRaw(self::MEMBER_KEY)->havingRaw('SUM(amount) <> 0')->orderByDesc('s')->pluck('s')->map(fn ($v) => (float) $v)->all();
+        $n = count($amounts);
+        if ($n < max(20, $this->k() * 4)) {
+            return null; // too few people for a meaningful (and non-identifying) concentration figure
+        }
+        $sum = array_sum($amounts) ?: 1.0;
+        $pct = fn (float $p) => ['people' => max(1, (int) round($n * $p / 100)), 'share' => round(array_sum(array_slice($amounts, 0, max(1, (int) round($n * $p / 100)))) / $sum * 100, 1)];
+
+        return ['claimants' => $n, 'top1' => $pct(1), 'top5' => $pct(5), 'top10' => $pct(10), 'top20' => $pct(20)];
     }
 
     /**
-     * Amount, lines and distinct members per value of $col (top $limit by $order, rest grouped as "Other").
-     * With $sensitive, values reaching fewer than k members are merged into one suppressed group
-     * for users without member-identity permission.
+     * Consumption per insurance month (amount, paid transactions, zero-value lines, claimants). When the rows belong to
+     * one insurance policy the months are the policy's insurance months (e.g. 25 Apr – 24 May); otherwise calendar months.
      */
-    public function breakdown(string $col, int $limit = 8, bool $sensitive = false, string $order = 'total'): array
+    public function monthly(?Builder $q = null): array
     {
-        $rows = $this->base()->toBase()->whereNotNull($col)->where($col, '!=', '')
-            ->selectRaw("$col as label, SUM(amount) as total, ".self::LINES.' as line_count, COUNT(DISTINCT '.self::MEMBER_KEY.') as members')
-            ->groupBy($col)->get()
-            ->map(fn ($r) => ['label' => (string) $r->label, 'total' => round((float) $r->total, 2), 'lines' => (int) $r->line_count, 'members' => (int) $r->members]);
+        $base = fn () => clone ($q ?? $this->base());
+        $periodId = $this->filters->values['period'] ?? null;
+        if (! $periodId) {
+            $ids = $base()->toBase()->distinct()->limit(2)->pluck('period_id');
+            $periodId = $ids->count() === 1 ? $ids->first() : null;
+        }
+        $policy = $periodId ? Period::query()->find($periodId) : null;
+        $months = $policy?->months() ?? [];
+        $sel = 'SUM(amount) as total, '.self::PAID.' as paid, '.self::ZERO.' as zero, '.self::CLAIMANTS.' as claimants';
+        if ($months && ! $base()->whereNull('month_index')->exists()) {
+            $byIndex = collect($months)->keyBy('index');
+            $locale = app()->getLocale();
 
-        $suppressed = ['total' => 0.0, 'lines' => 0, 'groups' => 0];
+            return $base()->toBase()->selectRaw("month_index as m, $sel")->groupBy('month_index')->orderBy('month_index')->get()
+                ->map(function ($r) use ($byIndex, $locale) {
+                    $m = $byIndex[(int) $r->m] ?? null;
+
+                    return ['kind' => 'insurance', 'index' => (int) $r->m, 'short' => __('portal.month_n', ['n' => (int) $r->m]),
+                        'range' => $m ? self::range($m, $locale) : null, 'label' => $m ? InsuranceMonths::label($m, $locale) : (string) $r->m,
+                        'start' => $m['start'] ?? null, 'end' => $m['end'] ?? null, 'month' => substr($m['start'] ?? '', 0, 7)]
+                        + self::monthRow($r);
+                })->all();
+        }
+        $expr = DB::connection()->getDriverName() === 'sqlite' ? "strftime('%Y-%m', claim_date)" : "DATE_FORMAT(claim_date, '%Y-%m')";
+
+        return $base()->toBase()->selectRaw("$expr as m, $sel")->groupByRaw($expr)->orderByRaw($expr)->get()
+            ->map(fn ($r) => ['kind' => 'calendar', 'month' => $r->m, 'short' => $r->m, 'label' => $r->m, 'range' => null] + self::monthRow($r))->all();
+    }
+
+    protected static function monthRow(object $r): array
+    {
+        $paid = (int) $r->paid;
+
+        return ['total' => round((float) $r->total, 2), 'lines' => $paid, 'paid_lines' => $paid, 'zero_lines' => (int) $r->zero,
+            'claimants' => (int) $r->claimants, 'avg_line' => $paid ? round((float) $r->total / $paid, 2) : 0];
+    }
+
+    protected static function range(array $m, string $locale): string
+    {
+        $s = CarbonImmutable::parse($m['start'])->locale($locale);
+        $e = CarbonImmutable::parse($m['end'])->locale($locale);
+
+        return $s->translatedFormat('j M').' – '.$e->translatedFormat('j M Y');
+    }
+
+    /**
+     * Amount, paid transactions and distinct claimants per value of $col (top $limit by $order, rest grouped as "Other").
+     * With $sensitive, values reaching fewer than k people are merged into one suppressed group for users without
+     * member-identity permission.
+     */
+    public function breakdown(string $col, int $limit = 8, bool $sensitive = false, string $order = 'total', ?Builder $q = null): array
+    {
+        $rows = ($q ? clone $q : $this->base())->toBase()->whereNotNull($col)->where($col, '!=', '')
+            ->selectRaw("$col as label, SUM(amount) as total, ".self::PAID.' as paid, '.self::ZERO.' as zero, COUNT(DISTINCT '.self::MEMBER_KEY.') as members')
+            ->groupBy($col)->get()
+            ->map(fn ($r) => ['label' => (string) $r->label, 'total' => round((float) $r->total, 2), 'lines' => (int) $r->paid, 'zero_lines' => (int) $r->zero,
+                'members' => (int) $r->members, 'avg_line' => (int) $r->paid ? round((float) $r->total / (int) $r->paid, 2) : 0]);
+
+        $suppressed = ['total' => 0.0, 'lines' => 0, 'zero_lines' => 0, 'groups' => 0];
         if ($sensitive && ! $this->identity()) {
             $k = $this->k();
             $rows = $rows->filter(function ($r) use ($k, &$suppressed) {
@@ -163,6 +298,7 @@ class ClaimAnalytics
                 }
                 $suppressed['total'] += $r['total'];
                 $suppressed['lines'] += $r['lines'];
+                $suppressed['zero_lines'] += $r['zero_lines'];
                 $suppressed['groups']++;
 
                 return false;
@@ -172,128 +308,72 @@ class ClaimAnalytics
         $rows = $rows->sortByDesc($order)->values();
         $top = $rows->take($limit)->all();
         $rest = $rows->slice($limit);
-        $out = ['items' => $top, 'other' => null, 'suppressed' => null];
+        $out = ['items' => $top, 'other' => null, 'suppressed' => null, 'count' => $rows->count() + $suppressed['groups']];
         if ($rest->isNotEmpty()) {
-            $out['other'] = ['total' => round($rest->sum('total'), 2), 'lines' => $rest->sum('lines'), 'groups' => $rest->count()];
+            $out['other'] = ['total' => round($rest->sum('total'), 2), 'lines' => $rest->sum('lines'), 'zero_lines' => $rest->sum('zero_lines'), 'groups' => $rest->count()];
         }
         if ($suppressed['groups']) {
-            $out['suppressed'] = ['total' => round($suppressed['total'], 2), 'lines' => $suppressed['lines'], 'groups' => $suppressed['groups'], 'threshold' => $this->k()];
+            $out['suppressed'] = ['total' => round($suppressed['total'], 2), 'lines' => $suppressed['lines'], 'zero_lines' => $suppressed['zero_lines'],
+                'groups' => $suppressed['groups'], 'threshold' => $this->k()];
         }
 
         return $out;
     }
 
-    protected function topMembers(): array
-    {
-        $staff = $this->visible('staff_no');
-
-        return $this->base()->toBase()->selectRaw('member_name as label, staff_no, relation, SUM(amount) as total, '.self::LINES.' as line_count')
-            ->whereNotNull('member_name')->groupBy('member_name', 'staff_no', 'relation')->orderByDesc('total')->limit(10)->get()
-            ->map(fn ($r) => ['label' => $r->label, 'staff_no' => $staff ? $r->staff_no : null, 'relation' => $this->visible('relation') ? $r->relation : null,
-                'total' => round((float) $r->total, 2), 'lines' => (int) $r->line_count])->all();
-    }
-
-    /** Active-members context (latest published list): totals and how many of them appear in the filtered claims. */
-    protected function membersContext(): ?array
-    {
-        $members = Member::query()->forClient($this->filters->user->client_id)->published();
-        $active = (clone $members)->count();
-        if (! $active) {
-            return null;
-        }
-        $claimants = (clone $members)->whereIn('member_no', $this->base()->toBase()->select('member_no')->whereNotNull('member_no'))->count();
-
-        return ['active' => $active, 'claimants' => $claimants, 'claimant_share' => round($claimants / $active * 100, 1)];
-    }
-
-    /** Paginated drill-down lines; identity columns only with permission; page size capped server-side. */
-    public function lines(int $page, int $perPage, string $sort): array
-    {
-        $perPage = in_array($perPage, [10, 25], true) ? $perPage : 25;
-        [$col, $dir] = match ($sort) {
-            'date_asc' => ['claim_date', 'asc'], 'amount_desc' => ['amount', 'desc'], 'amount_asc' => ['amount', 'asc'], default => ['claim_date', 'desc'],
-        };
-        $identity = $this->identity();
-        // Record columns: admin-visible fields only; person and diagnosis fields additionally need member identity.
-        $map = ['claim_date' => 'claim_date', 'member_name' => 'member_name', 'staff_no' => 'staff_no', 'member_no' => 'member_no',
-            'relation' => 'relation', 'plan' => 'plan', 'class' => 'class', 'sub_category' => 'sub_category', 'coverage' => 'coverage_code',
-            'medical_category' => 'medical_category', 'icd' => 'icd_code', 'diagnosis' => 'diagnosis', 'provider' => 'provider',
-            'status' => 'claim_status', 'member_status' => 'member_status', 'chronic' => 'is_chronic'];
-        $show = array_filter($map, fn ($col, $f) => $this->visible($f) && ($identity || ! \App\Portal\FieldAccess::isIdentity('consumption', $f)), ARRAY_FILTER_USE_BOTH);
-        $show['claim_date'] = 'claim_date';
-        $cols = array_values(array_unique(array_merge(['id', 'amount'], array_values($show))));
-
-        if (! $identity && $this->filters->hasSensitiveFilter()) {
-            $members = (int) $this->base()->toBase()->selectRaw('COUNT(DISTINCT '.self::MEMBER_KEY.') as n')->value('n');
-            if ($members > 0 && $members < $this->k()) {
-                return ['suppressed' => true, 'threshold' => $this->k(), 'data' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage, 'last_page' => 1];
-            }
-        }
-
-        // Records are actual insurer lines; estimates only enter the totals (never as client-visible records).
-        $p = $this->base()->where('is_estimate', false)->select($cols)->orderBy($col, $dir)->orderBy('id', $dir)->paginate($perPage, ['*'], 'page', max(1, min($page, 10000)));
-        $outKey = ['claim_date' => 'date', 'member_name' => 'member', 'chronic' => 'chronic'];
-
-        return [
-            'suppressed' => false,
-            'identity' => $identity,
-            'columns' => array_values(array_map(fn ($f) => $outKey[$f] ?? $f, array_keys($show))),
-            'data' => collect($p->items())->map(function (Claim $c) use ($show, $outKey) {
-                $row = [];
-                foreach ($show as $f => $col) {
-                    $v = $c->{$col};
-                    $row[$outKey[$f] ?? $f] = $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : (is_bool($v) ? ($v ? 'Y' : null) : $v);
-                }
-                $row['amount'] = (float) $c->amount;
-
-                return array_filter($row, fn ($v) => $v !== null);
-            })->all(),
-            'total' => $p->total(), 'page' => $p->currentPage(), 'per_page' => $perPage, 'last_page' => $p->lastPage(),
-        ];
-    }
-
-    /** Distinct values for the filter drop-downs (sensitive lists respect small-group suppression). */
+    /** Distinct values for the filter drop-downs. Large lists (provider, diagnosis) use lookup() instead. */
     public function options(): array
     {
         $client = $this->filters->user->client_id;
         $base = fn () => Claim::query()->forClient($client)->published()->toBase();
-        $distinct = fn (string $col) => $base()->whereNotNull($col)->where($col, '!=', '')->distinct()->orderBy($col)->limit(500)->pluck($col)->all();
-        $sensitive = function (string $col) use ($base) {
-            $q = $base()->whereNotNull($col)->where($col, '!=', '')->groupBy($col)->orderBy($col)->limit(500);
-            if (! $this->identity()) {
-                $q->havingRaw('COUNT(DISTINCT '.self::MEMBER_KEY.') >= ?', [$this->k()]);
-            }
-
-            return $q->pluck($col)->all();
-        };
-        $range = $base()->selectRaw('MIN(claim_date) as a, MAX(claim_date) as b')->first();
+        $distinct = fn (string $col) => $base()->whereNotNull($col)->where($col, '!=', '')->distinct()->orderBy($col)->limit(200)->pluck($col)->all();
         $fields = $this->filters->fields;
         $ok = fn (string $f) => $fields->allows('consumption', $f, 'filterable');
-        $lists = [
-            'plan' => fn () => $distinct('plan'), 'class' => fn () => $distinct('class'), 'sub_category' => fn () => $distinct('sub_category'),
-            'coverage' => fn () => $distinct('coverage_code'), 'provider' => fn () => $distinct('provider'), 'status' => fn () => $distinct('claim_status'),
-            'relation' => fn () => $distinct('relation'), 'member_status' => fn () => $distinct('member_status'), 'gender' => fn () => $distinct('gender'),
-            'medical_category' => fn () => $sensitive('medical_category'), 'diagnosis' => fn () => $sensitive('diagnosis'), 'icd' => fn () => $sensitive('icd_code'),
-        ];
         $out = [];
-        foreach ($lists as $k => $fn) {
-            $out[$k] = $ok($k) ? $fn() : [];
+        foreach (['class' => 'class', 'plan' => 'plan', 'sub_category' => 'sub_category'] as $k => $col) {
+            $out[$k] = $ok($k) ? $distinct($col) : [];
         }
+        $range = $base()->selectRaw('MIN(claim_date) as a, MAX(claim_date) as b')->first();
 
         // Insurance months with published data, per policy (labels only: no upload or publication metadata).
         $withData = $base()->whereNotNull('month_index')->select('period_id', 'month_index')->distinct()->get()->groupBy('period_id');
         $months = [];
-        foreach (\App\Models\Portal\Period::query()->forClient($client)->get() as $policy) {
+        $policies = [];
+        foreach (Period::query()->forClient($client)->orderByDesc('starts_on')->get() as $policy) {
             $have = collect($withData[$policy->id] ?? [])->pluck('month_index')->map(fn ($m) => (int) $m)->flip();
+            if ($have->isEmpty()) {
+                continue;
+            }
+            $policies[] = ['id' => $policy->id, 'name' => $policy->name];
             $months[$policy->id] = collect($policy->months())->filter(fn ($m) => isset($have[$m['index']]))
-                ->map(fn ($m) => ['index' => $m['index'], 'label' => InsuranceMonths::label($m, app()->getLocale())])->values()->all();
+                ->map(fn ($m) => ['index' => $m['index'], 'short' => __('portal.month_n', ['n' => $m['index']]), 'label' => InsuranceMonths::label($m, app()->getLocale())])->values()->all();
         }
 
         return $out + [
             'months' => $months,
-            'filterable' => array_values(array_filter(array_merge(array_keys($lists), ['emergency', 'chronic', 'member_name', 'staff_no']), $ok)),
-            'searchable' => array_values(array_filter(array_keys(ClaimFilters::SEARCH), fn ($f) => $this->filters->maySearch($f))),
+            'policies' => $policies,
+            'filterable' => array_values(array_filter(['class', 'plan', 'sub_category', 'provider', 'diagnosis'], $ok)),
+            'lookups' => array_values(array_filter(['provider', 'diagnosis'], $ok)),
             'date_min' => $range?->a ? substr((string) $range->a, 0, 10) : null, 'date_max' => $range?->b ? substr((string) $range->b, 0, 10) : null,
         ];
+    }
+
+    /** Type-ahead for large filter lists: up to 20 matching values, highest consumption first (sensitive lists respect k). */
+    public function lookup(string $field, string $term): array
+    {
+        $col = ['provider' => 'provider', 'diagnosis' => 'diagnosis'][$field] ?? null;
+        if (! $col || ! $this->filters->fields->allows('consumption', $field, 'filterable')) {
+            return [];
+        }
+        $q = Claim::query()->forClient($this->filters->user->client_id)->published()->toBase()->whereNotNull($col)->where($col, '!=', '');
+        $term = trim(mb_substr($term, 0, 80));
+        if ($term !== '') {
+            $q->where($col, 'like', '%'.ClaimFilters::like($term).'%');
+        }
+        $q->selectRaw("$col as v, SUM(amount) as s")->groupBy($col)->orderByDesc('s')->limit(20);
+        if ($field === 'diagnosis' && ! $this->identity()) {
+            $q->havingRaw('COUNT(DISTINCT '.self::MEMBER_KEY.') >= ?', [$this->k()]);
+        }
+
+        return $q->pluck('v')->map(fn ($v) => (string) $v)->all();
     }
 }

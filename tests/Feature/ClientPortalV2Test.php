@@ -16,6 +16,9 @@ use App\Portal\Import\Importer;
 use App\Portal\InsuranceMonths;
 use App\Portal\Offline\OfflineAdjustments;
 use App\Portal\Spreadsheet\Reader;
+use App\Portal\Spreadsheet\XlsxWriter;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
@@ -73,7 +76,7 @@ class ClientPortalV2Test extends TestCase
         }
         unset($r);
         $tmp = tempnam(sys_get_temp_dir(), 'v2').'.xlsx';
-        \App\Portal\Spreadsheet\XlsxWriter::write($tmp, 'Sheet1', SyntheticWorkbooks::CONSUMPTION_HEADERS, $data['rows']);
+        XlsxWriter::write($tmp, 'Sheet1', SyntheticWorkbooks::CONSUMPTION_HEADERS, $data['rows']);
         $path = Importer::DIR.'/'.uniqid().'.xlsx';
         Storage::disk(Importer::DISK)->put($path, file_get_contents($tmp));
         @unlink($tmp);
@@ -91,7 +94,7 @@ class ClientPortalV2Test extends TestCase
             'reporting_start' => $span['start'], 'reporting_end' => $span['end'], 'data_through' => $through ?? min($span['end'], '2026-12-20')]));
     }
 
-    protected function published(int $month): \Illuminate\Database\Eloquent\Builder
+    protected function published(int $month): Builder
     {
         return Claim::query()->where('period_id', $this->policy->id)->where('month_index', $month)->where('published', true);
     }
@@ -143,7 +146,7 @@ class ClientPortalV2Test extends TestCase
     public function test_months_are_contiguous_inclusive_and_cover_exactly_the_policy_for_every_start_day(): void
     {
         foreach (['2024-01-31', '2024-02-29', '2025-03-30', '2026-04-25', '2026-08-31', '2027-12-29', '2028-01-29', '2030-05-01'] as $start) {
-            $end = \Carbon\CarbonImmutable::parse($start)->addYearNoOverflow()->subDay()->toDateString();
+            $end = CarbonImmutable::parse($start)->addYearNoOverflow()->subDay()->toDateString();
             $months = InsuranceMonths::between($start, $end);
             $this->assertSame($start, $months[0]['start']);
             $this->assertSame($end, end($months)['end']);
@@ -151,11 +154,11 @@ class ClientPortalV2Test extends TestCase
             foreach ($months as $i => $m) {
                 $this->assertLessThanOrEqual($m['end'], $m['start']);
                 if ($i > 0) {
-                    $this->assertSame(\Carbon\CarbonImmutable::parse($months[$i - 1]['end'])->addDay()->toDateString(), $m['start'], "gap/overlap at $start #$i");
+                    $this->assertSame(CarbonImmutable::parse($months[$i - 1]['end'])->addDay()->toDateString(), $m['start'], "gap/overlap at $start #$i");
                 }
-                $days += \Carbon\CarbonImmutable::parse($m['start'])->diffInDays(\Carbon\CarbonImmutable::parse($m['end'])) + 1;
+                $days += CarbonImmutable::parse($m['start'])->diffInDays(CarbonImmutable::parse($m['end'])) + 1;
             }
-            $this->assertSame((int) \Carbon\CarbonImmutable::parse($start)->diffInDays(\Carbon\CarbonImmutable::parse($end)) + 1, (int) $days);
+            $this->assertSame((int) CarbonImmutable::parse($start)->diffInDays(CarbonImmutable::parse($end)) + 1, (int) $days);
             $this->assertCount(12, $months, $start);
         }
     }
@@ -289,7 +292,7 @@ class ClientPortalV2Test extends TestCase
         $other = $data['rows'][1];
         $other[$h['CLAIM DATE']] = '2026-08-02';
         $tmp = tempnam(sys_get_temp_dir(), 'v2').'.xlsx';
-        \App\Portal\Spreadsheet\XlsxWriter::write($tmp, 'Sheet1', SyntheticWorkbooks::CONSUMPTION_HEADERS, [$row, $row, $other]);
+        XlsxWriter::write($tmp, 'Sheet1', SyntheticWorkbooks::CONSUMPTION_HEADERS, [$row, $row, $other]);
         $path = Importer::DIR.'/'.uniqid().'.xlsx';
         Storage::disk(Importer::DISK)->put($path, file_get_contents($tmp));
         @unlink($tmp);
@@ -305,7 +308,7 @@ class ClientPortalV2Test extends TestCase
         Importer::publish($this->stageMonths([2], $this->workbook(['2026-06-01'], [50])), null, '2026-07-05 09:00');
         $u = $this->user();
 
-        $all = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary')->assertOk()->json();
+        $all = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/overview')->assertOk()->json();
         $this->assertEqualsWithDelta(350, $all['kpis']['total'], 0.001);
         $this->assertSame('insurance', $all['monthly'][0]['kind']);
         $this->assertSame([1, 2], array_column($all['monthly'], 'index'));
@@ -322,7 +325,10 @@ class ClientPortalV2Test extends TestCase
 
         $page = $this->actingAs($u->fresh(), 'client')->get('/client/dashboard')->assertOk();
         $page->assertDontSee('Last updated')->assertDontSee('insurer-export-')->assertDontSee('05 Jun 2026');
-        $json = json_encode($this->actingAs($u->fresh(), 'client')->postJson('/client/api/claims')->json());
+        $this->client->update(['member_level_access' => true]);
+        $ref = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->json('items.0.ref');
+        $json = json_encode($this->actingAs($u->fresh(), 'client')->postJson('/client/api/person/claims', ['ref' => $ref])->json())
+            .json_encode($this->actingAs($u->fresh(), 'client')->postJson('/client/api/person', ['ref' => $ref])->json());
         foreach (['source_row', 'batch_id', 'row_hash', 'insurer-export-', 'superseded', 'published_at', 'member_status', 'deletion'] as $needle) {
             $this->assertStringNotContainsString($needle, $json);
         }
@@ -334,7 +340,7 @@ class ClientPortalV2Test extends TestCase
         $u = $this->user('analyst');
         $before = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary')->json();
         $this->assertNotNull($before['charts']['provider']);
-        $this->assertNull($before['charts']['member_status'], 'membership status hidden by default');
+        $this->assertArrayNotHasKey('member_status', $before['charts'], 'employee status is never a client chart');
 
         $this->client->update(['field_access' => ['consumption' => ['provider' => ['visible' => false, 'filterable' => false, 'searchable' => false]]]]);
         $after = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary')->json();
@@ -345,12 +351,15 @@ class ClientPortalV2Test extends TestCase
         $filtered = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary', ['provider' => 'Test Provider 1'])->json();
         $this->assertSame($before['kpis']['total'], $filtered['kpis']['total']);
         $this->assertNotContains('provider', $filtered['filters']);
-        $this->assertSame(0, $this->actingAs($u->fresh(), 'client')->postJson('/client/api/claims', ['q' => 'Test Provider'])->json('total'));
-        $lines = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/claims')->json();
+        $this->assertSame([], $this->actingAs($u->fresh(), 'client')->postJson('/client/api/lookup', ['field' => 'provider', 'q' => 'Test'])->json('items'));
+        $this->client->update(['member_level_access' => true]);
+        $ref = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->json('items.0.ref');
+        $lines = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/person/claims', ['ref' => $ref])->json();
         $this->assertNotContains('provider', $lines['columns']);
         $this->assertArrayNotHasKey('provider', $lines['data'][0]);
-        $this->assertSame([], $this->actingAs($u->fresh(), 'client')->getJson('/client/api/options')->json('provider'));
-        $this->actingAs($u->fresh(), 'client')->get('/client/consumptions')->assertOk()->assertDontSee('data-f="provider"', false);
+        $this->assertNull($this->actingAs($u->fresh(), 'client')->postJson('/client/api/person', ['ref' => $ref])->json('charts.provider'));
+        $this->assertNotContains('provider', $this->actingAs($u->fresh(), 'client')->getJson('/client/api/options')->json('filterable'));
+        $this->actingAs($u->fresh(), 'client')->get('/client/analysis')->assertOk()->assertDontSee('data-lookup="provider"', false);
 
         // Membership status stays hidden even when requested as a filter.
         $ms = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary', ['member_status' => 'deleted'])->json();
@@ -361,14 +370,18 @@ class ClientPortalV2Test extends TestCase
     {
         Importer::publish($this->stageMonths([1], $this->workbook(['2026-05-01'], [100])));
         $u = $this->user('client_admin');
-        $cols = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/claims')->json('columns');
-        $this->assertNotContains('member', $cols, 'no member identity without the client-level authorisation');
+        $this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->assertForbidden();
         $this->client->update(['member_level_access' => true]);
-        $cols = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/claims')->json('columns');
-        $this->assertContains('member', $cols);
-        $this->assertNotContains('member_no', $cols, 'card / claim references hidden by default');
-        $this->client->update(['field_access' => ['consumption' => ['member_name' => ['visible' => false]]]]);
-        $this->assertNotContains('member', $this->actingAs($u->fresh(), 'client')->postJson('/client/api/claims')->json('columns'));
+        $item = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->assertOk()->json('items.0');
+        $this->assertArrayHasKey('name', $item);
+        $this->client->update(['field_access' => ['consumption' => ['member_name' => ['visible' => false, 'detail' => false]]]]);
+        $staff = Claim::query()->where('client_id', $this->client->id)->value('staff_no');
+        $this->assertSame([], $this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->json('items'), 'a hidden field is not searchable');
+        $item = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => $staff])->json('items.0');
+        $this->assertArrayNotHasKey('name', $item);
+        $this->assertArrayNotHasKey('name', $this->actingAs($u->fresh(), 'client')->postJson('/client/api/person', ['ref' => $item['ref']])->json('profile'));
+        $this->client->update(['field_access' => ['consumption' => ['member_name' => ['searchable' => false], 'staff_no' => ['searchable' => false], 'member_no' => ['searchable' => false]]]]);
+        $this->assertSame([], $this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->json('items'), 'no searchable field: search matches nothing');
     }
 
     // ------------------------------------------------------------------ members + families
@@ -520,7 +533,13 @@ class ClientPortalV2Test extends TestCase
         $this->assertTrue($r['has_estimates']);
         $this->assertEqualsWithDelta(5400, $r['kpis']['total'], 0.001);
         $this->assertSame(3, $r['kpis']['lines'], 'estimates never inflate claim line counts');
-        $this->assertSame(3, $this->actingAs($u->fresh(), 'client')->postJson('/client/api/claims')->json('total'), 'estimates are not client-visible records');
+        $this->client->update(['member_level_access' => true]);
+        $records = 0;
+        foreach ($this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->json('items') as $p) {
+            $records += $this->actingAs($u->fresh(), 'client')->postJson('/client/api/person/claims', ['ref' => $p['ref']])->json('total')
+                + $this->actingAs($u->fresh(), 'client')->postJson('/client/api/person/claims', ['ref' => $p['ref'], 'kind' => 'zero'])->json('total');
+        }
+        $this->assertSame(3, $records, 'estimates are not client-visible records');
         $json = json_encode($r);
         foreach (['percentage', 'strategy', 'offline', 'Test-only'] as $needle) {
             $this->assertStringNotContainsString($needle, $json);

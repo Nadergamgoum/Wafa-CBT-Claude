@@ -6,11 +6,11 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InsightController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\Portal\AuthController as PortalAuth;
+use App\Http\Controllers\Portal\PortalController as Portal;
 use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\ServiceController;
-use App\Http\Controllers\Portal\AuthController as PortalAuth;
-use App\Http\Controllers\Portal\PortalController as Portal;
 use App\Http\Controllers\TrackController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,17 +35,24 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
     Route::middleware('auth:client')->group(function () {
         Route::post('logout', [PortalAuth::class, 'logout'])->name('logout');
         Route::get('dashboard', [Portal::class, 'dashboard'])->name('dashboard');
-        Route::get('consumptions', [Portal::class, 'consumptions'])->name('consumptions');
+        Route::get('analysis', [Portal::class, 'analysis'])->name('analysis');
+        Route::get('consumptions', fn () => redirect()->route('client.analysis'))->name('consumptions');
+        Route::get('zero-value', [Portal::class, 'zero'])->name('zero');
         Route::get('active-members', [Portal::class, 'members'])->name('members');
         Route::post('active-members/export', [Portal::class, 'exportMembers'])->middleware('throttle:portal-export')->name('members.export');
         Route::prefix('api')->name('api.')->middleware('throttle:portal-api')->group(function () {
-            // POST (CSRF-protected): filter values such as diagnoses or names never appear in URLs or access logs.
+            // POST (CSRF-protected): filter values, names and numbers never appear in URLs or access logs.
+            Route::post('overview', [Portal::class, 'overview'])->name('overview');
             Route::post('summary', [Portal::class, 'summary'])->name('summary');
             Route::get('options', [Portal::class, 'options'])->name('options');
-            Route::post('claims', [Portal::class, 'claims'])->name('claims');
-            Route::post('members', [Portal::class, 'memberList'])->name('members');
+            Route::post('lookup', [Portal::class, 'lookup'])->name('lookup');
+            Route::post('people', [Portal::class, 'people'])->name('people');
+            Route::post('person', [Portal::class, 'person'])->name('person');
+            Route::post('person/claims', [Portal::class, 'personClaims'])->name('person.claims');
             Route::post('families', [Portal::class, 'families'])->name('families');
             Route::post('family', [Portal::class, 'family'])->name('family');
+            Route::post('zero', [Portal::class, 'zeroSummary'])->name('zero');
+            Route::post('members', [Portal::class, 'memberList'])->name('members');
         });
     });
 });

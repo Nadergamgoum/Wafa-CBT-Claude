@@ -159,6 +159,57 @@ Never imported: national ID, phone, full date of birth (only the year is kept), 
 - **Originals**: original files remain downloadable from each import.
 - **Access**: clients cannot reach either the workbooks or the original files.
 
+## V3: Executive overview, Detailed analysis, families, zero-value transactions
+
+Client navigation: **Executive overview** · **Detailed analysis** · **Zero-value transactions** · **Active members**.
+The only date shown to clients is "Consumption through …" (the published data-through date). Policy period, upload dates,
+file names, import or replacement history, offline rules, claim references and the old "View only" note are not shown.
+The server still refuses every consumption export.
+
+- **Executive overview** (`/client/dashboard`): aggregate KPIs and charts for the whole published period. It takes no
+  filters, charts ignore clicks (hover only) and it never lists individuals. Its "Explore in Detailed analysis" link is
+  the only way into filtering.
+- **Detailed analysis** (`/client/analysis`): filters (insurance months, dates, class, plan, medical service, provider;
+  diagnosis under *Advanced*) apply to aggregates only. Records appear only after one employee is selected via the
+  server-side search (name, membership number or staff number; partial; min. 2 characters; top 12 matches; nothing preloaded).
+  A selected employee shows profile, KPIs, family cards, breakdowns and paid claims (15 per page).
+- **Families**: built from the existing family linkage. Each line belongs to exactly one family, so combined totals
+  never double count. Dependants whose principal cannot be identified are not guessed.
+- **Zero-value transactions** (`/client/zero-value`): lines with a paid amount of 0. They are excluded from paid-
+  transaction counts, claimant counts and averages, never change totals and are not labelled "rejected".
+- **Paid transactions** = lines with a non-zero amount. **Members with claims** = distinct people with paid lines (not the
+  insured population).
+
+### Employee status (final rule)
+
+Active, deleted, inactive and out-of-service employees are all searchable and included in every total. The status, deletion
+date and status reasons are never sent to client pages or APIs (`FieldAccess::NEVER_CLIENT`), whatever the visibility
+settings say. WAFA admins still see the status in Filament.
+
+### Who sees employee-level data
+
+All of these must hold, otherwise the APIs return 403 and the search box is not rendered:
+1. Client → *Allow employee-level (identifiable) claim detail* is on (WAFA admin setting).
+2. The user's role has member identity (`client_admin`, `analyst`). `viewer` gets aggregates only.
+3. The identity fields are Visible and Searchable in *Data visibility & families*.
+
+Person references are encrypted and bound to the client, so a reference from one client returns 404 for another.
+
+### Field visibility (Admin → Client portal → Clients → *Data visibility & families*)
+
+For each field, tick **Visible**, **Searchable**, **Filterable**, **In detail views** (and **In export** for the Active
+Members workbook). A field that is not Visible is never searchable, filterable or shown in detail. Hidden fields are
+removed on the server from search, sorting, filters, charts, records, tooltips and exports. Totals never change.
+Defaults: gender, condition group, coverage, ICD code, claim status, emergency and chronic flags are hidden.
+
+### Known data limitations
+
+- The consumption file has no region column, so there is no region analytics.
+- Analytics show insurance class and benefit plan as supplied. With a single class, the plan split is shown instead.
+- Active Members shows an empty state until a members workbook is published. Members are never derived from claims.
+- Offline estimates appear only after an approved rule is published, with the note "Consumption figures may include
+  estimated claims not yet fully settled."
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:

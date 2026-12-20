@@ -61,8 +61,8 @@ class ClientDataSettings extends Page
             $flags = array_intersect_key(FieldAccess::FLAGS, array_flip(FieldAccess::SCOPE_FLAGS[$scope]));
             $sections[] = Section::make($label)->collapsible()->collapsed($scope !== 'consumption')->columns(2)
                 ->description(match ($scope) {
-                    'consumption' => 'Dashboard charts, filters, quick search and claim records. Hiding a field never removes rows: totals stay exact.',
-                    'family' => 'Consumption Family View (needs family linkage below and the user\'s member-identity permission).',
+                    'consumption' => 'Executive overview and Detailed analysis: charts, filters, employee search and claim records. A field that is not Visible is never searchable, filterable or shown in detail. Hiding a field never removes rows: totals stay exact.',
+                    'family' => 'Family cards in Detailed analysis (needs family linkage below, employee-level access on the client and the user\'s member-identity permission).',
                     'members' => 'Active Members list columns, search and filters. Inactive members are never listed.',
                     default => 'Columns included in the Active Members Excel export.',
                 })
@@ -73,7 +73,7 @@ class ClientDataSettings extends Page
 
         return $schema->statePath('data')->components([
             Callout::make('Privacy defaults')->info()->columnSpanFull()
-                ->description('Claim/card references, inactive or deleted status, upload metadata and internal fields are hidden by default. Upload dates, file names, versions, replacement history and offline rules are never shown to clients, whatever is set here.'),
+                ->description('Employee status (active, deleted, inactive, out of service), deletion dates and status reasons are never shown to clients, whatever is set here: every status stays searchable and inside all totals, and WAFA admins keep the status internally. Claim/card references and internal codes are hidden by default. Upload dates, file names, versions, replacement history and offline rules are never shown to clients. Every rule is enforced on the server (search, sorting, filters, charts, records, exports and errors).'),
             ...$sections,
             Section::make('Family linkage (Employee & Family views)')->columns(1)
                 ->description('Families are built only from explicit principal identifiers — never from surnames. Check the assessment before enabling.')

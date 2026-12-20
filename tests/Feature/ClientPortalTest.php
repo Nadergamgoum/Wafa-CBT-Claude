@@ -61,11 +61,12 @@ class ClientPortalTest extends TestCase
 
     public function test_guests_are_redirected_to_portal_login_and_api_is_protected(): void
     {
-        foreach (['/client/dashboard', '/client/consumptions', '/client/active-members'] as $url) {
+        foreach (['/client/dashboard', '/client/analysis', '/client/zero-value', '/client/active-members'] as $url) {
             $this->get($url)->assertRedirect('/client/login');
         }
-        $this->postJson('/client/api/summary')->assertUnauthorized();
-        $this->postJson('/client/api/claims')->assertUnauthorized();
+        foreach (['summary', 'overview', 'people', 'person', 'person/claims', 'zero', 'lookup', 'families', 'family'] as $api) {
+            $this->postJson('/client/api/'.$api)->assertUnauthorized();
+        }
         $this->getJson('/client/api/options')->assertUnauthorized();
         $this->post('/client/active-members/export')->assertRedirect('/client/login');
     }
@@ -120,8 +121,9 @@ class ClientPortalTest extends TestCase
         $r = $this->actingAs($u, 'client')->postJson('/client/api/summary', ['sub_category' => 'Dental'])->json();
         $sum = (float) Claim::where('client_id', $this->kazyon->id)->where('sub_category', 'Dental')->sum('amount');
         $this->assertEqualsWithDelta($sum, $r['kpis']['total'], 0.01);
-        $lines = $this->actingAs($u, 'client')->postJson('/client/api/claims', ['sub_category' => 'Dental'])->json();
-        $this->assertSame($r['kpis']['lines'], $lines['total']);
+        $lines = Claim::where('client_id', $this->kazyon->id)->where('sub_category', 'Dental')->where('is_estimate', false)->count();
+        $this->assertSame($lines, $r['kpis']['lines']);
+        $this->assertSame($r['kpis']['lines'], $r['kpis']['paid_lines'] + $r['kpis']['zero_lines']);
     }
 
     public function test_cross_tenant_period_and_client_ids_are_ignored(): void
@@ -130,8 +132,7 @@ class ClientPortalTest extends TestCase
         $u = $this->user();
         $r = $this->actingAs($u, 'client')->postJson('/client/api/summary', ['period' => $otherPeriod->id, 'client_id' => $this->other->id])->assertOk()->json();
         $this->assertStringNotContainsString('Other Only Clinic', json_encode($r));
-        $c = $this->actingAs($u, 'client')->postJson('/client/api/claims', ['q' => 'OTHER SECRET', 'client_id' => $this->other->id])->json();
-        $this->assertSame(0, $c['total']);
+        $this->assertSame([], $this->actingAs($u, 'client')->postJson('/client/api/people', ['q' => 'OTHER SECRET', 'client_id' => $this->other->id])->json('items'));
         $m = $this->actingAs($u, 'client')->postJson('/client/api/members', ['q' => 'OTHER SECRET'])->json();
         $this->assertSame(0, $m['total']);
     }
@@ -147,7 +148,9 @@ class ClientPortalTest extends TestCase
     {
         $v = $this->user('viewer');
         $this->actingAs($v, 'client')->postJson('/client/api/summary')->assertOk();
-        $this->actingAs($v, 'client')->postJson('/client/api/claims')->assertForbidden();
+        $this->actingAs($v, 'client')->postJson('/client/api/person/claims')->assertForbidden();
+        $this->actingAs($v, 'client')->postJson('/client/api/people', ['q' => 'ab'])->assertForbidden();
+        $this->actingAs($v, 'client')->postJson('/client/api/person')->assertForbidden();
         $this->actingAs($v, 'client')->postJson('/client/api/members')->assertForbidden();
         $this->actingAs($v, 'client')->get('/client/active-members')->assertForbidden();
         $this->actingAs($v, 'client')->post('/client/active-members/export')->assertForbidden();
@@ -164,9 +167,8 @@ class ClientPortalTest extends TestCase
     {
         $this->kazyon->update(['member_level_access' => false]);
         $u = $this->user('client_admin');
-        $lines = $this->actingAs($u, 'client')->postJson('/client/api/claims')->json();
-        $this->assertArrayNotHasKey('member_name', $lines['data'][0]);
-        $this->assertArrayNotHasKey('staff_no', $lines['data'][0]);
+        $this->actingAs($u, 'client')->postJson('/client/api/people', ['q' => 'ab'])->assertForbidden();
+        $this->actingAs($u, 'client')->postJson('/client/api/person/claims')->assertForbidden();
         $summary = $this->actingAs($u, 'client')->postJson('/client/api/summary')->json();
         $this->assertEmpty($summary['charts']['top_members'] ?? []);
     }
@@ -183,8 +185,7 @@ class ClientPortalTest extends TestCase
         $rare = (object) ['diagnosis' => 'Very rare test condition'];
         $u = $this->user('viewer');
         $this->actingAs($u, 'client')->postJson('/client/api/summary', ['diagnosis' => $rare->diagnosis])->assertOk()->assertJson(['suppressed' => true]);
-        $options = $this->actingAs($u, 'client')->getJson('/client/api/options')->json();
-        $this->assertNotContains($rare->diagnosis, $options['diagnosis']);
+        $this->assertNotContains($rare->diagnosis, $this->actingAs($u, 'client')->postJson('/client/api/lookup', ['field' => 'diagnosis', 'q' => 'rare'])->json('items'));
     }
 
     public function test_consumption_data_cannot_be_exported(): void
@@ -194,15 +195,21 @@ class ClientPortalTest extends TestCase
             $this->actingAs($u, 'client')->get($url)->assertNotFound();
             $this->actingAs($u, 'client')->post($url)->assertNotFound();
         }
-        $this->actingAs($u, 'client')->getJson('/client/api/claims')->assertStatus(405);
-        $this->actingAs($u, 'client')->get('/client/consumptions')->assertOk()->assertDontSee('Export to Excel');
+        $this->actingAs($u, 'client')->getJson('/client/api/person/claims')->assertStatus(405);
+        $this->actingAs($u, 'client')->get('/client/consumptions')->assertRedirect('/client/analysis');
+        foreach (['/client/analysis', '/client/dashboard', '/client/zero-value'] as $url) {
+            $this->actingAs($u, 'client')->get($url)->assertOk()->assertDontSee('Export to Excel')->assertDontSee('cannot be exported');
+        }
     }
 
     public function test_claim_pages_are_capped(): void
     {
-        $r = $this->actingAs($this->user(), 'client')->postJson('/client/api/claims', ['per_page' => 100000, 'page' => 1])->json();
-        $this->assertLessThanOrEqual(25, count($r['data']));
-        $this->assertSame(25, $r['per_page']);
+        $u = $this->user();
+        $top = Claim::where('client_id', $this->kazyon->id)->selectRaw('member_no, COUNT(*) n')->groupBy('member_no')->orderByDesc('n')->first();
+        $ref = $this->actingAs($u, 'client')->postJson('/client/api/people', ['q' => $top->member_no])->json('items.0.ref');
+        $r = $this->actingAs($u, 'client')->postJson('/client/api/person/claims', ['ref' => $ref, 'per_page' => 100000, 'page' => 1])->json();
+        $this->assertLessThanOrEqual(15, count($r['data']));
+        $this->assertSame(15, $r['per_page']);
     }
 
     public function test_api_responses_are_not_cached_or_indexed(): void
@@ -224,7 +231,7 @@ class ClientPortalTest extends TestCase
         @unlink($copy);
         $expected = Member::where('client_id', $this->kazyon->id)->where('published', true)->where('plan', 'Plan A')->count();
         $this->assertSame($expected, count($sheet['rows']));
-        $this->assertContains('Member no.', $sheet['headers']);
+        $this->assertContains('Membership no.', $sheet['headers']);
         $this->assertNotContains('National ID', $sheet['headers']);
         $flat = json_encode($sheet['rows']);
         $this->assertStringNotContainsString('OTHER SECRET', $flat);

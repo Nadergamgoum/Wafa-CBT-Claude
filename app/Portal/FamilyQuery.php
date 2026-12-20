@@ -2,6 +2,7 @@
 
 namespace App\Portal;
 
+use App\Models\Portal\Claim;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -11,9 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class FamilyQuery
 {
-    public function __construct(protected ClaimFilters $filters)
-    {
-    }
+    public function __construct(protected ClaimFilters $filters) {}
 
     public static function available(ClaimFilters $filters): bool
     {
@@ -33,7 +32,7 @@ class FamilyQuery
     /** Families ranked by combined consumption; optional search on the principal (name / staff number). */
     public function families(int $page, ?string $search): array
     {
-        $q = $this->base()->toBase()->selectRaw('family_key, SUM(amount) as total, '.ClaimAnalytics::LINES.' as line_count, COUNT(DISTINCT '.ClaimAnalytics::MEMBER_KEY.') as members')
+        $q = $this->base()->toBase()->selectRaw('family_key, SUM(amount) as total, '.ClaimAnalytics::LINES.' as line_count, '.ClaimAnalytics::PAID.' as paid, COUNT(DISTINCT '.ClaimAnalytics::MEMBER_KEY.') as members')
             ->groupBy('family_key');
         $search = $search !== null ? trim($search) : '';
         if ($search !== '') {
@@ -42,7 +41,7 @@ class FamilyQuery
             if (! $cols) {
                 return ['data' => [], 'total' => 0, 'page' => 1, 'last_page' => 1];
             }
-            $keys = \App\Models\Portal\Claim::query()->forClient($this->filters->user->client_id)->published()->whereNotNull('family_key')
+            $keys = Claim::query()->forClient($this->filters->user->client_id)->published()->whereNotNull('family_key')
                 ->where(function ($w) use ($cols, $term) {
                     foreach (array_keys($cols) as $c) {
                         $w->orWhere($c, 'like', $term);
@@ -62,57 +61,71 @@ class FamilyQuery
                 'principal' => $this->fa('member_name') ? ($heads[$r->family_key]->principal ?? null) : null,
                 'principal_known' => (bool) ($heads[$r->family_key]->principal ?? null),
                 'staff_no' => $this->fa('staff_no') ? ($heads[$r->family_key]->staff ?? null) : null,
-                'members' => (int) $r->members, 'lines' => (int) $r->line_count, 'total' => round((float) $r->total, 2),
+                'members' => (int) $r->members, 'lines' => (int) $r->line_count, 'paid_lines' => (int) $r->paid, 'total' => round((float) $r->total, 2),
             ], fn ($v) => $v !== null))->values()->all(),
             'total' => $p->total(), 'page' => $p->currentPage(), 'last_page' => $p->lastPage(),
         ];
     }
 
-    /** One family: per member totals and category / sub-category breakdowns, plus combined breakdowns. */
-    public function family(string $key): ?array
+    /**
+     * One family: principal and dependants with per-member totals and service / provider / diagnosis breakdowns, plus
+     * combined family figures. Each line belongs to exactly one family and one member, so nothing is double counted.
+     * Employment / membership status is never selected.
+     */
+    public function family(string $key, ?People $people = null): ?array
     {
         if (! preg_match('/^[a-f0-9]{32}$/', $key)) {
             return null;
         }
         $q = fn () => $this->base()->where('family_key', $key)->toBase();
-        if (! $q()->exists()) {
+        if (! Claim::query()->forClient($this->filters->user->client_id)->published()->where('family_key', $key)->exists()) {
             return null;
         }
-        $memberCols = ['member_name', 'staff_no', 'relation', 'family_role'];
-        $people = $q()->selectRaw('member_name, staff_no, relation, family_role, '.ClaimAnalytics::MEMBER_KEY.' as mk, SUM(amount) as total, '.ClaimAnalytics::LINES.' as line_count')
-            ->groupBy('member_name', 'staff_no', 'relation', 'family_role', 'member_no')->orderByRaw("CASE WHEN family_role = 'principal' THEN 0 ELSE 1 END")->orderByDesc('total')->get();
+        $people ??= new People($this->filters);
+        // Members come from all published lines of the family (so a member with no lines in the filtered period still shows, at zero).
+        $all = Claim::query()->forClient($this->filters->user->client_id)->published()->where('family_key', $key)->toBase()
+            ->selectRaw('member_no, staff_no, MAX(member_name) as name, MAX(relation) as relation, MAX(family_role) as role')
+            ->groupBy('member_no', 'staff_no')->get();
+        $sums = $q()->selectRaw(ClaimAnalytics::MEMBER_KEY.' as mk, SUM(amount) as total, '.ClaimAnalytics::PAID.' as paid, '.ClaimAnalytics::ZERO.' as zero, MIN(claim_date) as first, MAX(claim_date) as last')
+            ->groupBy('member_no', 'staff_no')->get()->keyBy('mk');
         $breakdowns = [];
-        foreach (['sub_category' => 'sub_category', 'medical_category' => 'medical_category', 'diagnosis' => 'diagnosis'] as $f => $col) {
+        foreach (['sub_category' => 'sub_category', 'provider' => 'provider', 'diagnosis' => 'diagnosis', 'medical_category' => 'medical_category'] as $f => $col) {
             if (! $this->fa($f, 'detail')) {
                 continue;
             }
-            $breakdowns[$f] = $q()->whereNotNull($col)->selectRaw(ClaimAnalytics::MEMBER_KEY." as mk, $col as label, SUM(amount) as total, ".ClaimAnalytics::LINES.' as line_count')
+            $breakdowns[$f] = $q()->whereNotNull($col)->where($col, '!=', '')->selectRaw(ClaimAnalytics::MEMBER_KEY." as mk, $col as label, SUM(amount) as total, ".ClaimAnalytics::PAID.' as line_count')
                 ->groupBy('member_no', 'staff_no', $col)->get();
         }
         $members = [];
-        foreach ($people as $i => $p) {
+        foreach ($all as $p) {
+            $mk = $p->member_no ?? $p->staff_no ?? '';
+            $s = $sums[$mk] ?? null;
             $m = array_filter([
-                'id' => $i + 1,
-                'name' => $this->fa('member_name') ? $p->member_name : null,
+                'ref' => $people->ref($p->member_no, $p->staff_no),
+                'name' => $this->fa('member_name') ? $p->name : null,
                 'staff_no' => $this->fa('staff_no') ? $p->staff_no : null,
+                'member_no' => $this->fa('member_no') ? $p->member_no : null,
                 'relation' => $this->fa('relation') ? $p->relation : null,
-                'role' => $p->family_role,
-                'total' => round((float) $p->total, 2), 'lines' => (int) $p->line_count,
+                'role' => $p->role,
+                'total' => round((float) ($s->total ?? 0), 2), 'paid_lines' => (int) ($s->paid ?? 0), 'zero_lines' => (int) ($s->zero ?? 0),
+                'first_date' => isset($s->first) ? substr((string) $s->first, 0, 10) : null, 'last_date' => isset($s->last) ? substr((string) $s->last, 0, 10) : null,
             ], fn ($v) => $v !== null);
             foreach ($breakdowns as $f => $rows) {
-                $m[$f] = $rows->where('mk', $p->mk)->sortByDesc('total')->take(12)
+                $m[$f] = $rows->where('mk', $mk)->sortByDesc('total')->take(8)
                     ->map(fn ($r) => ['label' => (string) $r->label, 'total' => round((float) $r->total, 2), 'lines' => (int) $r->line_count])->values()->all();
             }
             $members[] = $m;
         }
+        usort($members, fn ($a, $b) => [($a['role'] ?? '') === 'principal' ? 0 : 1, -$a['total']] <=> [($b['role'] ?? '') === 'principal' ? 0 : 1, -$b['total']]);
         $combined = [];
         foreach ($breakdowns as $f => $rows) {
             $combined[$f] = $rows->groupBy('label')->map(fn ($g, $label) => ['label' => (string) $label, 'total' => round($g->sum(fn ($r) => (float) $r->total), 2), 'lines' => $g->sum(fn ($r) => (int) $r->line_count)])
-                ->sortByDesc('total')->take(12)->values()->all();
+                ->sortByDesc('total')->take(10)->values()->all();
         }
-        $tot = $q()->selectRaw('SUM(amount) as total, '.ClaimAnalytics::LINES.' as line_count')->first();
-        unset($memberCols);
+        $tot = $q()->selectRaw('COALESCE(SUM(amount),0) as total, '.ClaimAnalytics::PAID.' as paid, '.ClaimAnalytics::ZERO.' as zero')->first();
+        $principal = collect($members)->firstWhere('role', 'principal');
 
-        return ['key' => $key, 'total' => round((float) $tot->total, 2), 'lines' => (int) $tot->line_count, 'members' => $members, 'combined' => $combined];
+        return ['key' => $key, 'total' => round((float) $tot->total, 2), 'paid_lines' => (int) $tot->paid, 'zero_lines' => (int) $tot->zero,
+            'size' => count($members), 'principal_known' => $principal !== null, 'members' => $members, 'combined' => $combined];
     }
 }

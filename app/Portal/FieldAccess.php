@@ -21,70 +21,76 @@ class FieldAccess
 
     /**
      * field => [label, default flags, identity?]. Flags not listed default to false.
-     * Privacy defaults: claim/card references, inactive/deletion status, upload metadata and internal fields are hidden.
+     * Privacy defaults: technical codes (ICD, coverage, claim status) are hidden; employee status, upload metadata and
+     * claim references are not client fields at all (see NEVER_CLIENT).
      */
     public const FIELDS = [
         'consumption' => [
-            'claim_date' => ['Claim date', ['visible', 'filterable', 'detail'], false],
-            'member_name' => ['Member name', ['visible', 'searchable', 'filterable', 'detail'], true],
-            'staff_no' => ['Staff number', ['visible', 'searchable', 'filterable', 'detail'], true],
-            'member_no' => ['Member / card number', [], true],
-            'relation' => ['Relation', ['visible', 'filterable', 'detail'], false],
-            'gender' => ['Gender', ['filterable'], false],
-            'plan' => ['Plan', ['visible', 'filterable', 'detail'], false],
-            'class' => ['Class', ['visible', 'filterable', 'detail'], false],
-            'sub_category' => ['Sub-category', ['visible', 'searchable', 'filterable', 'detail'], false],
-            'coverage' => ['Coverage / benefit', ['visible', 'filterable', 'detail'], false],
-            'medical_category' => ['Medical category', ['visible', 'filterable', 'detail'], false],
-            'icd' => ['ICD code', ['visible', 'searchable', 'filterable', 'detail'], true],
-            'diagnosis' => ['Diagnosis', ['visible', 'searchable', 'filterable', 'detail'], true],
-            'provider' => ['Provider', ['visible', 'searchable', 'filterable', 'detail'], false],
-            'status' => ['Claim status', ['visible', 'filterable', 'detail'], false],
-            'member_status' => ['Member status (active / deleted)', [], false],
-            'emergency' => ['Emergency flag', ['filterable'], false],
-            'chronic' => ['Chronic flag', ['visible', 'filterable'], false],
+            'claim_date' => ['Claim / service date', ['visible', 'filterable', 'detail'], false],
+            'member_name' => ['Employee / member name', ['visible', 'searchable', 'detail'], true],
+            'staff_no' => ['Staff / employee number', ['visible', 'searchable', 'detail'], true],
+            'member_no' => ['Membership number', ['visible', 'searchable', 'detail'], true],
+            'relation' => ['Relationship (principal / spouse / child)', ['visible', 'detail'], false],
+            'gender' => ['Gender', [], false],
+            'plan' => ['Benefit plan', ['visible', 'filterable', 'detail'], false],
+            'class' => ['Insurance class', ['visible', 'filterable', 'detail'], false],
+            'sub_category' => ['Medical service (sub-category)', ['visible', 'searchable', 'filterable', 'detail'], false],
+            'provider' => ['Medical provider', ['visible', 'searchable', 'filterable', 'detail'], false],
+            'diagnosis' => ['Diagnosis description (readable)', ['visible', 'filterable', 'detail'], true],
+            'medical_category' => ['Related condition group', [], false],
+            'coverage' => ['Coverage / benefit code (internal)', [], false],
+            'icd' => ['ICD code (technical)', [], true],
+            'status' => ['Claim status (insurer, technical)', [], false],
+            'emergency' => ['Emergency flag', [], false],
+            'chronic' => ['Chronic flag', [], false],
         ],
         'family' => [
             'member_name' => ['Member name', ['visible', 'searchable', 'detail'], true],
             'staff_no' => ['Staff number', ['visible', 'searchable', 'detail'], true],
-            'relation' => ['Relation', ['visible', 'detail'], false],
-            'sub_category' => ['Sub-category breakdown', ['visible', 'detail'], false],
-            'medical_category' => ['Medical category breakdown', ['visible', 'detail'], false],
-            'diagnosis' => ['Diagnosis breakdown', [], true],
+            'member_no' => ['Membership number', ['visible', 'detail'], true],
+            'relation' => ['Relationship', ['visible', 'detail'], false],
+            'sub_category' => ['Medical service breakdown', ['visible', 'detail'], false],
+            'provider' => ['Provider breakdown', ['visible', 'detail'], false],
+            'diagnosis' => ['Diagnosis breakdown (readable)', ['visible', 'detail'], true],
+            'medical_category' => ['Related condition group breakdown', [], false],
         ],
         'members' => [
             'name' => ['Name', ['visible', 'searchable', 'detail'], false],
-            'member_no' => ['Member / card number', ['visible', 'searchable', 'detail'], false],
+            'member_no' => ['Membership number', ['visible', 'searchable', 'detail'], false],
             'staff_no' => ['Staff number', ['visible', 'searchable', 'detail'], false],
-            'relation' => ['Relation', ['visible', 'filterable', 'detail'], false],
+            'relation' => ['Relationship', ['visible', 'filterable', 'detail'], false],
             'gender' => ['Gender', ['visible', 'filterable', 'detail'], false],
             'age' => ['Age', ['visible', 'detail'], false],
-            'plan' => ['Plan', ['visible', 'filterable', 'detail'], false],
-            'class' => ['Class', ['visible', 'filterable', 'detail'], false],
-            'branch' => ['Branch / location', ['visible', 'filterable', 'detail'], false],
+            'plan' => ['Benefit plan', ['visible', 'filterable', 'detail'], false],
+            'class' => ['Insurance class', ['visible', 'searchable', 'filterable', 'detail'], false],
+            'branch' => ['Region / branch', ['visible', 'searchable', 'filterable', 'detail'], false],
             'start_date' => ['Start date', ['visible', 'detail'], false],
             'expiry_date' => ['Expiry date', [], false],
             'first_eligibility_date' => ['First eligibility date', [], false],
             'is_employee' => ['Employee flag', [], false],
-            'endorsement_reason' => ['Endorsement reason', [], false],
         ],
         'members_export' => [
-            'member_no' => ['Member / card number', ['export'], false],
+            'member_no' => ['Membership number', ['export'], false],
             'staff_no' => ['Staff number', ['export'], false],
             'name' => ['Name', ['export'], false],
-            'relation' => ['Relation', ['export'], false],
+            'relation' => ['Relationship', ['export'], false],
             'gender' => ['Gender', ['export'], false],
             'age' => ['Age', ['export'], false],
-            'plan' => ['Plan', ['export'], false],
-            'class' => ['Class', ['export'], false],
-            'branch' => ['Branch / location', ['export'], false],
+            'plan' => ['Benefit plan', ['export'], false],
+            'class' => ['Insurance class', ['export'], false],
+            'branch' => ['Region / branch', ['export'], false],
             'is_employee' => ['Employee flag', ['export'], false],
             'first_eligibility_date' => ['First eligibility date', ['export'], false],
             'start_date' => ['Start date', ['export'], false],
             'expiry_date' => ['Expiry date', ['export'], false],
-            'endorsement_reason' => ['Endorsement reason', [], false],
         ],
     ];
+
+    /**
+     * Never client-facing, whatever an admin configures (V3 business rule): employee/membership status (active,
+     * deleted, inactive, out of service), deletion dates and endorsement reasons stay internal to WAFA Admin.
+     */
+    public const NEVER_CLIENT = ['member_status', 'deletion_date', 'endorsement_reason', 'status_reason'];
 
     /** Flags that are meaningful per scope (the admin form only offers these). */
     public const SCOPE_FLAGS = [
@@ -94,13 +100,15 @@ class FieldAccess
         'members_export' => ['export'],
     ];
 
-    public function __construct(protected array $config = [])
-    {
-    }
+    public function __construct(protected array $config = []) {}
 
     public function allows(string $scope, string $field, string $flag): bool
     {
-        if (! isset(self::FIELDS[$scope][$field]) || ! in_array($flag, self::SCOPE_FLAGS[$scope], true)) {
+        if (in_array($field, self::NEVER_CLIENT, true) || ! isset(self::FIELDS[$scope][$field]) || ! in_array($flag, self::SCOPE_FLAGS[$scope], true)) {
+            return false;
+        }
+        // A hidden field is hidden everywhere: it can never be searched, filtered or shown in detail views (no leaks).
+        if ($flag !== 'visible' && in_array('visible', self::SCOPE_FLAGS[$scope], true) && ! $this->allows($scope, $field, 'visible')) {
             return false;
         }
         $set = $this->config[$scope][$field][$flag] ?? null;

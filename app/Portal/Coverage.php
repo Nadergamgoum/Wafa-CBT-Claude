@@ -20,9 +20,8 @@ class Coverage
             'has_data' => $hasData,
             'data_through' => $c['data_through']?->toDateString(),
             'data_through_label' => $c['data_through']?->translatedFormat('j F Y'),
-            'period_label' => $c['reporting_start'] && $c['reporting_end']
-                ? $c['reporting_start']->translatedFormat('j M Y').' – '.$c['reporting_end']->translatedFormat('j M Y') : null,
-            // Upload / publication times are deliberately NOT exposed to clients (admin-only history).
+            // V3: clients see only "Consumption through <date>". The policy period, upload / publication times and
+            // import history are deliberately NOT exposed (admin-only).
         ];
     }
 
