@@ -12,7 +12,9 @@
 #  5. AFTER: portal:status, CMS digest identical, public pages, signed-out API refused. Log: ~/deploy-work (mode 600).
 set -euo pipefail
 [ "${1:-}" = "wafa-cbt.com" ] || { echo "ABORT: this launcher is for wafa-cbt.com only"; exit 1; }
-REL=177a8511dcdff729f1e18acc06bbc462a4fe0694
+REL=__TOOLREL__
+ZIPREL=177a8511dcdff729f1e18acc06bbc462a4fe0694
+IMPORTER_SHA=12d3f20253a6d627dfcc7425ed4cc20d29bfc3ad02890f9a08a4f93ef2fa3002
 SUM=879a46c2604f765becf3cb3563a3374e6c7b3c49d8ac52099fd648353d229aa4
 DIGEST_REL=9a7283deb0aabea5a7dd57fd7675e17617210d9b
 BASE=https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/$REL
@@ -81,10 +83,17 @@ echo "cms records: $(wc -l < "$HOME/deploy-work/digest-before-$TS.txt")"
 BEFORE=$(figures); echo "before: $BEFORE"
 
 echo "== 3. patch + migration"
+# The first run (08:40 UTC) already applied this patch and migration, then stopped before importing (tool bug, no data
+# changed). Re-apply only if the server does not hold the patched importer and the new columns.
+HAS_COLS=$(cd "$APP" && "$PHP" artisan tinker --execute='echo Schema::hasColumn("portal_claims", "amount_original") ? "yes" : "no";' 2>/dev/null | tail -1)
+if [ "$HAS_COLS" = yes ] && [ "$(sha256sum "$APP/app/Portal/Import/Importer.php" | cut -c1-64)" = "$IMPORTER_SHA" ]; then
+  echo "patch and migration already applied (importer checksum verified); not re-applied"
+else
 P="$HOME/deploy-work/hostinger-patch-$REL.sh"
 curl -fsSL "$BASE/deploy/hostinger-patch.sh" -o "$P"
-bash "$P" "$SITE" "$BASE/deploy/releases/2026-12-20-portal-prepared-workbook.zip" "$SUM" migrate || stop "patch failed (replaced files restored by the patch script)"
+bash "$P" "$SITE" "https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/$ZIPREL/deploy/releases/2026-12-20-portal-prepared-workbook.zip" "$SUM" migrate || stop "patch failed (replaced files restored by the patch script)"
 rm -f "$P"
+fi
 cd "$APP"
 MIGRATED=$(figures); echo "after migration: $MIGRATED"
 [ "$BEFORE" = "$MIGRATED" ] || halt "portal figures changed by the migration"

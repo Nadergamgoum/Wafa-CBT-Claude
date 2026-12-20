@@ -14,10 +14,6 @@
  * discards the staged batch (published data untouched); a post check failing rolls the batch back
  * (the previous months are restored). Exit code 0 only when published and verified.
  */
-require 'vendor/autoload.php';
-$app = require 'bootstrap/app.php';
-$app->make(Kernel::class)->bootstrap();
-
 use App\Models\Portal\AuditLog;
 use App\Models\Portal\Claim;
 use App\Models\Portal\Client;
@@ -32,6 +28,10 @@ use App\Portal\InsuranceMonths;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
 
 [$_, $slug, $file, $expFile, $originalName] = $argv + [null, null, null, null, null];
 $say = fn (string $s) => print $s."\n";
