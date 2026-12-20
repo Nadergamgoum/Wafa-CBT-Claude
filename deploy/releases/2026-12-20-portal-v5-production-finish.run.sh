@@ -59,9 +59,10 @@ N=$("$PHP" -r "$boot"' echo $d::table("portal_service_requests")->count()."/".$d
 echo "service requests/files/notifications on Production: $N"; [ "$N" = "0/0/0" ] || stop "unexpected service request rows on Production"
 DB4=$(ls -1t "$HOME"/deploy-work/digest-before-*.txt | head -1); DIGEST_REL=9a7283deb0aabea5a7dd57fd7675e17617210d9b
 DG="$HOME/deploy-work/digest-$DIGEST_REL.php"; curl -fsSL --retry 5 "https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/$DIGEST_REL/deploy/tools/content-digest.php" -o "$DG"
-"$PHP" "$DG" | vol > "$HOME/deploy-work/digest-after-finish.txt"; rm -f "$DG"
+# The V5 migration adds Laravel's (empty) "notifications" table for WAFA's in-app admin alerts: a new table, not CMS content.
+"$PHP" "$DG" | vol | grep -v '^count notifications 0$' > "$HOME/deploy-work/digest-after-finish.txt"; rm -f "$DG"
 if cmp -s "$DB4" "$HOME/deploy-work/digest-after-finish.txt"; then echo "CMS content digest: identical ($(wc -l < "$DB4") records, before = ${DB4##*/})"
-else diff "$DB4" "$HOME/deploy-work/digest-after-finish.txt" | head -10; stop "CMS content changed"; fi
+else diff "$DB4" "$HOME/deploy-work/digest-after-finish.txt" | head -10 || true; stop "CMS content changed"; fi
 rm -f "$HOME"/deploy-work/digest-before-*.txt "$HOME/deploy-work/digest-after-finish.txt" "$HOME/deploy-work/portal-v5-$REL.zip"
 "$PHP" -r "$boot"'
   $c = App\Models\Portal\Client::where("slug", "kazyon")->firstOrFail(); $f = $c->fields();
