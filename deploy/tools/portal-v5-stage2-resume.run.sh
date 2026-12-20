@@ -1,14 +1,13 @@
 #!/bin/bash
 # STAGE2 ONLY: resumes the V5 Stage2 release after the patch step (one-off cron):  ... | bash -s stage2.wafa-cbt.com
-# Runs only when the V5 files are already in place; logs to ~/deploy-work/portal-v5-stage2-resume.log (aggregates only).
+# Runs only when the V5 files are already in place; prints aggregates only.
 set -uo pipefail
 [ "${1:-}" = "stage2.wafa-cbt.com" ] || { echo "ABORT: Stage2 only"; exit 1; }
 REL=40cc1a3181e5c3a02918225fe33dbd5d47f74b6a
-BASE=https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/$REL
-APP="$HOME/domains/$1/wafa-app"; DONE="$HOME/deploy-work/portal-v5-stage2-$REL.done"; LOG="$HOME/deploy-work/portal-v5-stage2-resume.log"
+BASE=https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/022c115750eb1a2f07b952dcf20746e14d493fa4  # flow check with a temporary synthetic user
+APP="$HOME/domains/$1/wafa-app"; DONE="$HOME/deploy-work/portal-v5-stage2-$REL.done"
 [ -e "$DONE" ] && { echo "already done"; exit 0; }
 exec 9>"$HOME/deploy-work/portal.lock"; flock -n 9 || exit 0
-exec > >(tee "$LOG") 2>&1
 grep -q '^APP_URL=https://stage2\.wafa-cbt\.com' "$APP/.env" && grep -q '^PORTAL_DEMO_DATA=true' "$APP/.env" || { echo "ABORT: not Stage2 demo"; exit 1; }
 [ "$(sha256sum "$APP/config/portal.php" | cut -d' ' -f1)" = "011466478d83a27cfa81d6a45d7092c7177e372d5a6aa9326bd0c4133b0fb987" ] || { echo "ABORT: V5 files not in place"; exit 1; }
 PHP=$(for p in /opt/alt/php83/usr/bin/php /usr/bin/php php; do command -v "$p" >/dev/null 2>&1 && { echo "$p"; break; }; done)
@@ -19,7 +18,7 @@ echo "migration: $("$PHP" artisan migrate:status --no-ansi 2>&1 | grep -c 'porta
 echo "tables: $("$PHP" -r "$boot"'echo $d::table("portal_service_requests")->count();' 2>&1 | tail -1) requests"
 "$PHP" -r "$boot"'echo "demo client: ".App\Models\Portal\Client::query()->where("slug","kazyon")->get(["is_demo"])->toJson()." super admins: ".App\Models\User::query()->where("role", App\Models\User::ROLE_SUPER_ADMIN)->where("is_active", true)->count()."\n";' 2>&1 | tail -2
 B=$(figures); echo "before: $B"
-"$PHP" artisan portal:catalog kazyon "--alias=service:Surgery / Operations=In-Hospital" --no-ansi > "$HOME/deploy-work/v5a.log" 2>&1; echo "alias exit=$?"; sed -n 1,3p "$HOME/deploy-work/v5a.log"; rm -f "$HOME/deploy-work/v5a.log"
+echo "alias already applied on the first run"
 F="$HOME/deploy-work/portal-v5-flow.php"; curl -fsSL "$BASE/deploy/tools/portal-v5-stage2-flow.php" -o "$F"; "$PHP" "$F" 2>&1 | tail -6; FL=${PIPESTATUS[0]}; rm -f "$F"; echo "flow exit=$FL"
 A=$(figures); echo "after: $A"
 "$PHP" artisan portal:status --no-ansi 2>&1 | tail -6
