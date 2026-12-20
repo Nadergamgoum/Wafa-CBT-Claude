@@ -12,7 +12,7 @@
 #  5. AFTER: portal:status, CMS digest identical, public pages, signed-out API refused. Log: ~/deploy-work (mode 600).
 set -euo pipefail
 [ "${1:-}" = "wafa-cbt.com" ] || { echo "ABORT: this launcher is for wafa-cbt.com only"; exit 1; }
-REL=__TOOLREL__
+REL=e7b5c9c3a5aebf132126b2b391abfa121f1d6541
 ZIPREL=177a8511dcdff729f1e18acc06bbc462a4fe0694
 IMPORTER_SHA=12d3f20253a6d627dfcc7425ed4cc20d29bfc3ad02890f9a08a4f93ef2fa3002
 SUM=879a46c2604f765becf3cb3563a3374e6c7b3c49d8ac52099fd648353d229aa4
