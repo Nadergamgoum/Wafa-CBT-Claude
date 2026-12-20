@@ -23,7 +23,8 @@ PDB=$(grep -E '^DB_DATABASE=' "$APP/.env" | cut -d= -f2- | tr -d '"'"'"); SDB=$(
 [ -n "$PDB" ] && [ "$PDB" != "$SDB" ] || { echo "ABORT: Production database is not distinct from Stage2's"; exit 1; }
 grep -qE '^PORTAL_DEMO_DATA=(true|1)' "$APP/.env" && { echo "ABORT: PORTAL_DEMO_DATA is set on Production"; exit 1; }
 mkdir -p "$HOME/deploy-work" "$HOME/backups" && chmod 700 "$HOME/backups" "$HOME/deploy-work"
-LOG="$HOME/deploy-work/prepared-workbook-production-$REL.log"; touch "$LOG"; chmod 600 "$LOG"; exec > >(tee -a "$LOG") 2>&1
+LOG="$HOME/deploy-work/prepared-workbook-production-$REL.log"; touch "$LOG"; chmod 600 "$LOG"; # Output also goes to the private log (cron shells have no /dev/fd, so a pipe is used).
+{
 DONE="$HOME/deploy-work/prepared-workbook-production-$REL.done"; FAILED="$HOME/deploy-work/prepared-workbook-production-$REL.failed"
 [ -e "$DONE" ] && { echo "already done ($DONE)"; exit 0; }
 [ -e "$FAILED" ] && { echo "a previous run stopped: $(cat "$FAILED")"; exit 0; }
@@ -113,3 +114,5 @@ echo "api people (signed out) $(curl -s -o /dev/null -w '%{http_code}' -X POST -
 echo "client export (signed out) $(curl -s -o /dev/null -w '%{http_code}' -X POST https://wafa-cbt.com/client/export)"
 rm -f "$WB" "$EXP"; echo "upload copies removed from deploy-work (the workbook is kept privately with its import, and in the backup)"
 touch "$DONE"; echo "prepared six-month workbook published and verified"
+} 2>&1 | tee -a "$LOG"
+exit "${PIPESTATUS[0]}"

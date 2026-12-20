@@ -11,7 +11,8 @@ ROOT="$HOME/domains/$1"; APP="$ROOT/wafa-app"
 grep -q '^APP_URL=https://stage2\.wafa-cbt\.com' "$APP/.env" || { echo "ABORT: .env is not Stage2"; exit 1; }
 grep -q '^PORTAL_DEMO_DATA=true' "$APP/.env" || { echo "ABORT: Stage2 is not in demo mode"; exit 1; }
 mkdir -p "$HOME/deploy-work" "$HOME/backups" && chmod 700 "$HOME/backups" "$HOME/deploy-work"
-LOG="$HOME/deploy-work/prepared-workbook-stage2-$REL.log"; touch "$LOG"; chmod 600 "$LOG"; exec > >(tee -a "$LOG") 2>&1
+LOG="$HOME/deploy-work/prepared-workbook-stage2-$REL.log"; touch "$LOG"; chmod 600 "$LOG"; # Output also goes to the private log (cron shells have no /dev/fd, so a pipe is used).
+{
 DONE="$HOME/deploy-work/prepared-workbook-stage2-$REL.done"
 [ -e "$DONE" ] && { echo "already deployed ($DONE)"; exit 0; }
 exec 9>"$HOME/deploy-work/portal.lock"; flock -n 9 || { echo "another run is in progress"; exit 0; }
@@ -29,3 +30,5 @@ AFTER=$(figures); echo "after:  $AFTER"
 "$PHP" artisan portal:status --no-ansi | head -20 || true
 for u in / /client/login /client/dashboard; do echo "web $u $(curl -s -o /dev/null -w '%{http_code}' "https://stage2.wafa-cbt.com$u")"; done
 [ "$BEFORE" = "$AFTER" ] && touch "$DONE" && echo "prepared-workbook Stage2 release done"
+} 2>&1 | tee -a "$LOG"
+exit "${PIPESTATUS[0]}"
