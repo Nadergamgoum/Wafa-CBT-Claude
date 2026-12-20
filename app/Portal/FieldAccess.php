@@ -90,7 +90,7 @@ class FieldAccess
      * Never client-facing, whatever an admin configures (V3 business rule): employee/membership status (active,
      * deleted, inactive, out of service), deletion dates and endorsement reasons stay internal to WAFA Admin.
      */
-    public const NEVER_CLIENT = ['member_status', 'deletion_date', 'endorsement_reason', 'status_reason'];
+    public const NEVER_CLIENT = ['member_status', 'deletion_date', 'endorsement_reason', 'status_reason', 'amount_original', 'amount_offline'];
 
     /** Flags that are meaningful per scope (the admin form only offers these). */
     public const SCOPE_FLAGS = [

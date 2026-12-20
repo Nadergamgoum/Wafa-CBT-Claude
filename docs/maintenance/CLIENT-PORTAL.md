@@ -210,6 +210,21 @@ Defaults: gender, condition group, coverage, ICD code, claim status, emergency a
 - Offline estimates appear only after an approved rule is published, with the note "Consumption figures may include
   estimated claims not yet fully settled."
 
+## Prepared workbooks (original + offline = final)
+
+A consumption workbook prepared by WAFA can carry, beside the insurer's `AMOUNT PAID BY RISK CARRIER`, an offline
+addition column (`زيادة ال10%`, `OFFLINE ADDITION`, …) and a final adjusted amount column (`الاجمالي`, `FINAL ADJUSTED AMOUNT`, …).
+Headers are matched with Arabic letters preserved (alef forms unified).
+
+- When a final column is mapped, every line stores `amount` = final (the only figure clients ever see),
+  `amount_original` and `amount_offline` (admin only, in `FieldAccess::NEVER_CLIENT`).
+- A line is invalid unless original + offline = final exactly (4 decimals), the final amount is present and the offline addition is not negative.
+  An offline column without a final column blocks the import. Nothing is computed or redistributed: the amounts are the workbook's.
+- Amounts are stored with 4 decimals (`decimal(16,4)`), so totals equal the workbook exactly; client figures are rounded to 2 decimals on display.
+- The import review shows the original / offline / final totals; the admin adjusted workbook writes each into its own column.
+- Clients see no offline wording, amounts or warnings; offline is part of each line, never an extra estimate line.
+- `N/A` in yes/no columns means "not provided" (same as an empty cell).
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:

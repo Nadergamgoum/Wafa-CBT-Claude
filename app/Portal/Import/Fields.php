@@ -33,6 +33,9 @@ class Fields
         'is_chronic' => ['Chronic (yes/no)', 'bool', false, ['CHRONIC_POSTING', 'CHRONIC POSTING', 'CHRONIC']],
         'is_reimbursement' => ['Reimbursement (yes/no)', 'bool', false, ['REIMBURSEMENT']],
         'confinement_type' => ['Confinement type (in-patient)', 'text', false, ['CONFINEMENT TYPE', 'ADMISSION TYPE']],
+        // Prepared workbooks: final amount = insurer amount + offline addition (both already in the file; nothing is computed).
+        'amount_final' => ['Final adjusted amount (insurer amount + offline addition)', 'money', false, ['الاجمالي', 'الإجمالي', 'FINAL ADJUSTED AMOUNT', 'FINAL AMOUNT', 'ADJUSTED AMOUNT', 'AMOUNT AFTER OFFLINE']],
+        'amount_offline' => ['Offline addition (included in the final amount)', 'money', false, ['زيادة ال10%', 'OFFLINE ADDITION', 'OFFLINE AMOUNT', 'OFFLINE INCREASE']],
         'exception_amount' => ['Exception amount', 'money', false, ['EXCEPTION_AMT', 'EXCEPTION AMOUNT']],
         'recovery_amount' => ['Recovery amount', 'money', false, ['RECOVERY_AMOUNT', 'RECOVERY AMOUNT']],
     ];
@@ -65,7 +68,10 @@ class Fields
 
     public static function norm(string $h): string
     {
-        return preg_replace('/[^A-Z0-9#]/', '', strtoupper($h)) ?? '';
+        // Latin letters, digits, # and Arabic letters (alef forms unified), so Arabic headers can be matched too.
+        $h = strtr(mb_strtoupper($h), ['أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ى' => 'ي']);
+
+        return preg_replace('/[^A-Z0-9#\x{0621}-\x{064A}]/u', '', $h) ?? '';
     }
 
     /** Best automatic mapping: field => header index (each header used once). */
@@ -84,6 +90,7 @@ class Fields
                 }
             }
         }
+
         // Members file: date of birth is never stored, so it must not be picked up as anything else.
         return $map;
     }

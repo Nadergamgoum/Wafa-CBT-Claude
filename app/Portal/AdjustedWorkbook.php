@@ -6,6 +6,7 @@ use App\Models\Portal\AdminExport;
 use App\Models\Portal\AuditLog;
 use App\Models\Portal\Claim;
 use App\Models\Portal\ImportBatch;
+use App\Models\Portal\OfflineAdjustment;
 use App\Models\Portal\Period;
 use App\Portal\Import\Fields;
 use App\Portal\Import\Importer;
@@ -103,15 +104,24 @@ class AdjustedWorkbook
                         foreach ($schema as $k => $_) {
                             $out[$k] = isset($pos[$k]) ? ($src[$pos[$k]] ?? null) : null;
                         }
-                        $amount = round((float) $c->amount + ($attached[$c->id] ?? 0), 2);
-                        $out[$amountIdx] = $amount;
+                        $amount = round((float) $c->amount + ($attached[$c->id] ?? 0), 4);
+                        if (isset($schemaMap['amount_final']) && $c->amount_original !== null) {
+                            // Prepared layout: insurer amount, offline addition and final amount each stay in their own column.
+                            $out[$amountIdx] = round((float) $c->amount_original, 4);
+                            if (isset($schemaMap['amount_offline'])) {
+                                $out[$schemaMap['amount_offline']] = round((float) $c->amount_offline, 4);
+                            }
+                            $out[$schemaMap['amount_final']] = $amount;
+                        } else {
+                            $out[$amountIdx] = $amount;
+                        }
                         $stats['rows']++;
                         $stats['workbook_total'] += $amount;
                         yield $out;
                     }
                 } else {
                     foreach ($claims as $c) {
-                        $amount = round((float) $c->amount + ($attached[$c->id] ?? 0), 2);
+                        $amount = round((float) $c->amount + ($attached[$c->id] ?? 0), 4);
                         $stats['rows']++;
                         $stats['workbook_total'] += $amount;
                         yield self::fromClaim($c, $schema, $schemaMap, $amount);
@@ -133,13 +143,13 @@ class AdjustedWorkbook
         XlsxWriter::write($abs, 'Consumption', $schema, $rows());
 
         $adjustments = $published()->where('is_estimate', true)->whereNotNull('offline_adjustment_id')->distinct()->pluck('offline_adjustment_id');
-        $basis['adjustments'] = \App\Models\Portal\OfflineAdjustment::query()->whereIn('id', $adjustments)->get(['id', 'strategy', 'method', 'value', 'approved_at'])
+        $basis['adjustments'] = OfflineAdjustment::query()->whereIn('id', $adjustments)->get(['id', 'strategy', 'method', 'value', 'approved_at'])
             ->map(fn ($a) => ['id' => $a->id, 'strategy' => $a->strategy, 'method' => $a->method, 'value' => (float) $a->value, 'approved_at' => $a->approved_at?->toIso8601String()])->all();
         $workbook = round($stats['workbook_total'], 2);
         $export = AdminExport::create([
             'client_id' => $clientId, 'period_id' => $periodId, 'months' => $months, 'basis' => $basis,
             'rows' => $stats['rows'], 'added_rows' => $stats['added_rows'], 'actual_total' => $actualTotal, 'estimate_total' => $estimateTotal,
-            'workbook_total' => $workbook, 'reconciles' => abs($workbook - $actualTotal - $estimateTotal) < 0.05 && $stats['rows'] - $stats['added_rows'] === $actualRows,
+            'workbook_total' => $workbook, 'reconciles' => abs($workbook - $actualTotal - $estimateTotal) < 0.05 && $actualRows === $stats['rows'] - $stats['added_rows'],
             'stored_path' => $rel, 'file_sha256' => hash_file('sha256', $abs), 'version' => $version, 'created_by' => $adminId,
         ]);
         AuditLog::record('admin_export.prepared', $clientId, ['export' => $export->id, 'version' => $version, 'months' => $months,
@@ -153,7 +163,12 @@ class AdjustedWorkbook
         $out = array_fill(0, count($schema), null);
         foreach ($map as $field => $idx) {
             if (! isset($out[$idx]) && array_key_exists($idx, $out)) {
-                $v = $field === 'amount' ? $amount : $c->getAttribute($field);
+                $v = match (true) {
+                    $field === 'amount_final' => $amount,
+                    $field === 'amount' && isset($map['amount_final']) && $c->amount_original !== null => (float) $c->amount_original,
+                    $field === 'amount' => $amount,
+                    default => $c->getAttribute($field),
+                };
                 $out[$idx] = $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : (is_bool($v) ? ($v ? 'Y' : 'N') : $v);
             }
         }

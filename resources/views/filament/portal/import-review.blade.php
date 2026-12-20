@@ -108,6 +108,12 @@
             <tr><td>Total amount in file (readable values)</td><td class="r mono">{{ $money($s['amount_source_total'] ?? 0) }}</td></tr>
             <tr><td>Staged for publication</td><td class="r mono">{{ $money($s['amount_staged'] ?? 0) }}</td></tr>
             <tr><td>Excluded (invalid rows, other months or already published)</td><td class="r mono">{{ $money($s['amount_excluded'] ?? 0) }}</td></tr>
+            @if (! empty($s['breakdown']))
+            <tr><td colspan="2" class="mut" style="padding-top:.75rem">Prepared workbook (admin only — clients see the final amount only)</td></tr>
+            <tr><td>Original insurer amount (staged)</td><td class="r mono">{{ number_format($s['breakdown']['original'] ?? 0, 4) }}</td></tr>
+            <tr><td>Offline addition (staged · {{ number_format($s['breakdown']['lines_with_offline'] ?? 0) }} lines)</td><td class="r mono">{{ number_format($s['breakdown']['offline'] ?? 0, 4) }}</td></tr>
+            <tr><td>Final adjusted amount (staged)</td><td class="r mono">{{ number_format($s['breakdown']['final'] ?? 0, 4) }}</td></tr>
+            @endif
             <tr><td class="b">Check: file total = staged + excluded</td><td class="r b {{ $reconciles ? 'ok' : 'bad' }}">{{ $reconciles ? 'Reconciles' : 'Does not reconcile' }}</td></tr>
         </tbody></table>
         <div class="mut" style="margin-top:.5rem">Claim dates {{ $s['date_min'] ?? '—' }} → {{ $s['date_max'] ?? '—' }} · {{ number_format($s['distinct_members'] ?? 0) }} distinct members</div>

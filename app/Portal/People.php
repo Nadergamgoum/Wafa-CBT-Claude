@@ -149,7 +149,7 @@ class People
                     $v = $c->{$column};
                     $row[$key] = $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v;
                 }
-                $row['amount'] = (float) $c->amount;
+                $row['amount'] = round((float) $c->amount, 2);
 
                 return $row;
             })->all(),

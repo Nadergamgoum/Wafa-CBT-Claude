@@ -11,6 +11,7 @@ use App\Models\Portal\Period;
 use App\Portal\FamilyLinker;
 use App\Portal\InsuranceMonths;
 use App\Portal\Spreadsheet\Reader;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -52,6 +53,9 @@ class Importer
         }
         if ($batch->type === 'consumption' && ! isset($map['member_no']) && ! isset($map['staff_no'])) {
             $missing[] = 'Member number or staff number';
+        }
+        if ($batch->type === 'consumption' && isset($map['amount_offline']) && ! isset($map['amount_final'])) {
+            $missing[] = 'Final adjusted amount (required when an offline addition column is mapped)';
         }
 
         // Insurance months: every claim belongs to the policy month containing its claim date. A month-based batch
@@ -115,6 +119,24 @@ class Importer
                     $rec[$field] = $parsed;
                 }
                 if ($batch->type === 'consumption') {
+                    if (isset($map['amount_final'])) {
+                        // Prepared workbook: the client figure is the final amount; the insurer amount and the offline
+                        // addition are kept beside it. Original + offline must equal final on every row (no rounding slack).
+                        $orig = $rec['amount'];
+                        $off = $rec['amount_offline'] ?? null;
+                        $final = $rec['amount_final'];
+                        if ($final === null && ! in_array('amount_final', array_column($rowIssues, 0), true)) {
+                            $rowIssues[] = ['amount_final', 'Final adjusted amount missing'];
+                        } elseif ($final !== null && $orig !== null && abs(round($orig + ($off ?? 0.0) - $final, 4)) > 0.00005) {
+                            $rowIssues[] = ['amount_final', 'Original amount + offline addition does not equal the final amount'];
+                        } elseif ($final !== null && $off !== null && $off < 0) {
+                            $rowIssues[] = ['amount_offline', 'Negative offline addition'];
+                        }
+                        $rec['amount_original'] = $orig;
+                        $rec['amount_offline'] = round($off ?? 0.0, 4);
+                        $rec['amount'] = $final;
+                    }
+                    unset($rec['amount_final']);
                     if (isset($map['amount']) && $rec['amount'] !== null) {
                         $stats['amount_source_total'] += $rec['amount'];
                     }
@@ -184,15 +206,21 @@ class Importer
                     $rec['member_status'] = $rec['deletion_date'] ?? null ? 'deleted' : 'active';
                     $rec['period_id'] = $batch->period_id;
                     $stats['amount_staged'] += $rec['amount'];
+                    if (isset($rec['amount_original'])) {
+                        $stats['breakdown']['original'] = ($stats['breakdown']['original'] ?? 0) + $rec['amount_original'];
+                        $stats['breakdown']['offline'] = ($stats['breakdown']['offline'] ?? 0) + $rec['amount_offline'];
+                        $stats['breakdown']['final'] = ($stats['breakdown']['final'] ?? 0) + $rec['amount'];
+                        $stats['breakdown']['lines_with_offline'] = ($stats['breakdown']['lines_with_offline'] ?? 0) + ($rec['amount_offline'] > 0 ? 1 : 0);
+                    }
                     $d = $rec['claim_date'];
                     $stats['date_min'] = $stats['date_min'] === null || $d < $stats['date_min'] ? $d : $stats['date_min'];
                     $stats['date_max'] = $stats['date_max'] === null || $d > $stats['date_max'] ? $d : $stats['date_max'];
                     if (isset($rec['month_index'])) {
                         $mk = (int) $rec['month_index'];
-                        $stats['by_month'][$mk] = [($stats['by_month'][$mk][0] ?? 0) + 1, round(($stats['by_month'][$mk][1] ?? 0) + $rec['amount'], 2)];
+                        $stats['by_month'][$mk] = [($stats['by_month'][$mk][0] ?? 0) + 1, round(($stats['by_month'][$mk][1] ?? 0) + $rec['amount'], 4)];
                     }
                     $sc = $rec['sub_category'] ?? '(none)';
-                    $stats['by_sub_category'][$sc] = [($stats['by_sub_category'][$sc][0] ?? 0) + 1, round(($stats['by_sub_category'][$sc][1] ?? 0) + $rec['amount'], 2)];
+                    $stats['by_sub_category'][$sc] = [($stats['by_sub_category'][$sc][0] ?? 0) + 1, round(($stats['by_sub_category'][$sc][1] ?? 0) + $rec['amount'], 4)];
                 } else {
                     $rec['status'] = 'active';
                 }
@@ -227,6 +255,11 @@ class Importer
             $stats['excluded_outside_policy']['amount'] = round($stats['excluded_outside_policy']['amount'], 2);
             foreach (['amount_source_total', 'amount_staged', 'amount_excluded'] as $k) {
                 $stats[$k] = round($stats[$k], 2);
+            }
+            foreach (['original', 'offline', 'final'] as $k) {
+                if (isset($stats['breakdown'][$k])) {
+                    $stats['breakdown'][$k] = round($stats['breakdown'][$k], 4);
+                }
             }
             ksort($stats['by_sub_category']);
             $stats['reconciles'] = $batch->type !== 'consumption'
@@ -281,7 +314,7 @@ class Importer
      */
     public static function dateChecks(ImportBatch $batch, array $override = []): array
     {
-        $d = fn ($k) => array_key_exists($k, $override) ? ($override[$k] ? \Illuminate\Support\Carbon::parse($override[$k])->startOfDay() : null) : $batch->{$k};
+        $d = fn ($k) => array_key_exists($k, $override) ? ($override[$k] ? Carbon::parse($override[$k])->startOfDay() : null) : $batch->{$k};
         $start = $d('reporting_start');
         $end = $d('reporting_end');
         $through = $d('data_through');
@@ -382,8 +415,8 @@ class Importer
                 $batch->import_mode === 'replace' ? $blocking[] = $msg.' A replacement batch may only contain claims within its reporting period.' : $warnings[] = $msg;
             }
         }
-        if ($through && $claimMax && \Illuminate\Support\Carbon::parse($claimMax)->startOfDay()->lt($through->copy()->subDays(31))) {
-            $warnings[] = 'The latest claim in the file ('.\Illuminate\Support\Carbon::parse($claimMax)->format('d M Y').') is more than a month before "Data through" ('.$fmt($through).'). Check the date.';
+        if ($through && $claimMax && Carbon::parse($claimMax)->startOfDay()->lt($through->copy()->subDays(31))) {
+            $warnings[] = 'The latest claim in the file ('.Carbon::parse($claimMax)->format('d M Y').') is more than a month before "Data through" ('.$fmt($through).'). Check the date.';
         }
 
         return ['blocking' => $blocking, 'warnings' => $warnings, 'claim_min' => $claimMin, 'claim_max' => $claimMax];
@@ -403,10 +436,10 @@ class Importer
         if (isset($data['published_at']) && $batch->status !== 'published') {
             unset($data['published_at']);
         }
-        if (! empty($data['published_at']) && \Illuminate\Support\Carbon::parse($data['published_at'])->isFuture()) {
+        if (! empty($data['published_at']) && Carbon::parse($data['published_at'])->isFuture()) {
             throw new RuntimeException('The publication time cannot be in the future.');
         }
-        if (! empty($data['source_uploaded_at']) && \Illuminate\Support\Carbon::parse($data['source_uploaded_at'])->gt(now()->addMinutes(5))) {
+        if (! empty($data['source_uploaded_at']) && Carbon::parse($data['source_uploaded_at'])->gt(now()->addMinutes(5))) {
             throw new RuntimeException('"File received" cannot be in the future.');
         }
         $checks = self::dateChecks($batch, $data);
@@ -446,7 +479,7 @@ class Importer
         if ($checks['blocking']) {
             throw new RuntimeException('Cannot publish: '.implode(' ', $checks['blocking']));
         }
-        $at = $publishedAt ? \Illuminate\Support\Carbon::parse($publishedAt) : now();
+        $at = $publishedAt ? Carbon::parse($publishedAt) : now();
         if ($at->isFuture()) {
             $at = now();
         }
@@ -642,11 +675,11 @@ class Importer
     protected static function money(mixed $s): array
     {
         if (is_int($s) || is_float($s)) {
-            return [true, round((float) $s, 2)];
+            return [true, round((float) $s, 4)];
         }
         $clean = preg_replace('/[^\d.\-]/', '', str_replace(['٫', '٬'], ['.', ''], strtr((string) $s, '٠١٢٣٤٥٦٧٨٩', '0123456789')));
 
-        return is_numeric($clean) ? [true, round((float) $clean, 2)] : [false, null];
+        return is_numeric($clean) ? [true, round((float) $clean, 4)] : [false, null];
     }
 
     protected static function date(mixed $s): array
@@ -686,6 +719,7 @@ class Importer
         return match (true) {
             in_array($u, ['YES', 'Y', 'TRUE', '1', 'نعم'], true) => [true, true],
             in_array($u, ['NO', 'N', 'FALSE', '0', 'لا'], true) => [true, false],
+            in_array($u, ['N/A', 'NA', '-', '—'], true) => [true, null], // "not applicable": no value, like an empty cell
             default => [false, null],
         };
     }
