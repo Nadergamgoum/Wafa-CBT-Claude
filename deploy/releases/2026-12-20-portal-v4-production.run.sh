@@ -12,11 +12,13 @@
 #  5. AFTER: every BEFORE figure identical (after the patch AND after the catalog), CMS digest identical, privacy gate
 #     (Class, branch, deletion dates, estimate flags never client-visible), public pages 200, signed-out API refused.
 #     Any failure switches the portal OFF and stops (no client exposure); the backup allows a full restore.
+#  6. Only after every data, CMS and privacy check passed: PORTAL_ENABLED=true (a stopped earlier attempt left it off), then web checks.
 #  No Offline adjustment is created or run.
 set -euo pipefail
 [ "${1:-}" = "wafa-cbt.com" ] || { echo "ABORT: this launcher is for wafa-cbt.com only"; exit 1; }
-REL=e542699b0c4e866a48be8c6688e96dd4243c2aba
-SUM=444d9ae90eb3d8bdab0221beacf7766249161bae33003bdc4692121881e57ffe
+REL=c767e93adfa2bd246dea66f75bfb8b9191915488
+SUM=bca3cc12c2e0826169fc202e81ff98102150be240eafa2387e53de092a36ae1c
+STAGE2_REL=e542699b0c4e866a48be8c6688e96dd4243c2aba  # Stage2-verified package: identical code plus the synthetic demo seeder
 DIGEST_REL=9a7283deb0aabea5a7dd57fd7675e17617210d9b
 BASE=https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/$REL
 SITE=wafa-cbt.com; ROOT="$HOME/domains/$SITE"; APP="$ROOT/wafa-app"; S2ENV="$HOME/domains/stage2.wafa-cbt.com/wafa-app/.env"
@@ -24,7 +26,7 @@ grep -qE '^APP_URL=https://wafa-cbt\.com/?$' "$APP/.env" || { echo "ABORT: .env 
 PDB=$(grep -E '^DB_DATABASE=' "$APP/.env" | cut -d= -f2- | tr -d '"'"'"); SDB=$(grep -E '^DB_DATABASE=' "$S2ENV" 2>/dev/null | cut -d= -f2- | tr -d '"'"'")
 [ -n "$PDB" ] && [ "$PDB" != "$SDB" ] || { echo "ABORT: Production database is not distinct from Stage2's"; exit 1; }
 grep -qE '^PORTAL_DEMO_DATA=(true|1)' "$APP/.env" && { echo "ABORT: PORTAL_DEMO_DATA is set on Production"; exit 1; }
-[ -e "$HOME/deploy-work/portal-v4-stage2-$REL.done" ] || { echo "ABORT: the same package is not verified on Stage2"; exit 1; }
+[ -e "$HOME/deploy-work/portal-v4-stage2-$STAGE2_REL.done" ] || { echo "ABORT: the same package is not verified on Stage2"; exit 1; }
 mkdir -p "$HOME/deploy-work" "$HOME/backups" && chmod 700 "$HOME/backups"
 DONE="$HOME/deploy-work/portal-v4-production-$REL.done"; FAILED="$HOME/deploy-work/portal-v4-production-$REL.failed"
 [ -e "$DONE" ] && { echo "already deployed ($DONE)"; exit 0; }
@@ -84,7 +86,7 @@ umask 077; echo "$BEFORE" > "$HOME/deploy-work/portal-v4-baseline-$TS.txt"; umas
 echo "== 3. patch"
 P="$HOME/deploy-work/hostinger-patch-$REL.sh"
 curl -fsSL "$BASE/deploy/hostinger-patch.sh" -o "$P"
-bash "$P" "$SITE" "$BASE/deploy/releases/2026-12-20-portal-v4.zip" "$SUM" migrate || stop "patch failed"
+bash "$P" "$SITE" "$BASE/deploy/releases/2026-12-20-portal-v4-production.zip" "$SUM" migrate || stop "patch failed"
 rm -f "$P"
 cd "$APP"
 A1=$(figures); echo "after patch: $A1"; [ "$BEFORE" = "$A1" ] || stop "portal figures changed by the patch"
@@ -111,6 +113,8 @@ rm -f "$HOME/deploy-work/digest-before-$TS.txt" "$HOME/deploy-work/digest-after-
   foreach (App\Portal\FieldAccess::NEVER_CLIENT as $field) foreach (["visible", "searchable", "filterable", "detail", "export"] as $flag)
     foreach (["consumption", "family", "members", "members_export"] as $scope) if ($f->allows($scope, $field, $flag)) { echo "GATE FAILED: $scope.$field.$flag\n"; exit(1); }
   echo "privacy gate passed\n";' || stop "privacy gate failed"
+if grep -q '^PORTAL_ENABLED=' .env; then sed -i 's/^PORTAL_ENABLED=.*/PORTAL_ENABLED=true/' .env; else echo 'PORTAL_ENABLED=true' >> .env; fi
+"$PHP" artisan optimize:clear -q && "$PHP" artisan optimize -q; echo "portal enabled"
 for u in / /ar /about /contact /client/login; do c=$(curl -s -o /dev/null -w '%{http_code}' "https://wafa-cbt.com$u"); echo "web $u $c"; [ "$c" = 200 ] || stop "public page $u returned $c"; done
 for u in /client/dashboard /client/analysis /client/zero-value /client/api/zero; do echo "web $u (signed out) $(curl -s -o /dev/null -w '%{http_code}' "https://wafa-cbt.com$u")"; done
 c=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Accept: application/json' https://wafa-cbt.com/client/api/people); echo "api people (signed out) $c"; [ "$c" = 401 ] || [ "$c" = 419 ] || stop "signed-out API returned $c"
