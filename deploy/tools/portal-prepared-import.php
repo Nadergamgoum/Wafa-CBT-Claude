@@ -87,6 +87,11 @@ foreach ($months as $m) {
 $dupe = ImportBatch::query()->where('client_id', $client->id)->where('file_sha256', $sha)->whereIn('status', ['staged', 'published'])->first();
 $dupe && $fail("this exact file is already import #{$dupe->id} ({$dupe->status})");
 
+if (getenv('CHECK_ONLY')) {
+    $say('CHECK ONLY: pre-conditions passed, nothing staged or changed');
+    exit(0);
+}
+
 // ---------------------------------------------------------------- stage
 $rel = Importer::DIR.'/'.$client->id.'/'.now()->format('Ymd-His').'-'.bin2hex(random_bytes(6)).'.xlsx';
 $disk = Storage::disk(Importer::DISK);
