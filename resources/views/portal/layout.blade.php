@@ -30,18 +30,35 @@
     @yield('shell')
 @else
 @php
-    $icons = [
-        'dashboard' => 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
-        'analysis' => 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
-        'members' => 'M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
+    $unread = $user ? \App\Models\Portal\PortalNotification::query()->where('client_user_id', $user->id)->whereNull('read_at')->count() : 0;
+    $awaiting = $user?->may('requests') ? \App\Models\Portal\ServiceRequest::query()->visibleTo($user)->where('status', 'info_required')->count() : 0;
+    $groups = [
+        'insights' => array_filter([
+            $user?->may('dashboard') ? ['client.dashboard', 'dashboard', null] : null,
+            $user?->may('dashboard') ? ['client.analysis', 'analysis', null] : null,
+        ]),
+        'people' => array_filter([
+            $user?->may('dashboard') && $user?->may('member_identity') ? ['client.employees', 'employees', null] : null,
+            $user?->may('members') ? ['client.members', 'members', null] : null,
+        ]),
+        'services' => array_filter([
+            $user?->may('requests') ? ['client.requests.index', 'requests_new', null] : null,
+            $user?->may('requests') ? ['client.requests.mine', 'requests', $awaiting ?: null] : null,
+        ]),
+        'account' => array_filter([
+            ['client.notifications', 'bell', $unread ?: null, 'notifications'],
+            ['client.account', 'account', null],
+            $user?->may('users_manage') ? ['client.account.users', 'users', null] : null,
+        ]),
     ];
-    $nav = [['client.dashboard', 'dashboard'], ['client.analysis', 'analysis']];
-    if ($user?->may('members')) { $nav[] = ['client.members', 'members']; }
+    $active = fn ($route) => request()->routeIs($route) || ($route === 'client.requests.mine' && request()->routeIs('client.requests.show'))
+        || ($route === 'client.requests.index' && request()->routeIs('client.requests.create'));
 @endphp
-<div class="pt-app">
-    <aside class="pt-side" aria-label="{{ __('portal.portal') }}">
+<div class="pt-app" data-app>
+    <aside class="pt-side" id="pt-side" aria-label="{{ __('portal.portal') }}" data-side>
         <div class="pt-side__brand">
             <img src="{{ asset('images/brand/wafa-logo-reversed.svg') }}" alt="WAFA" width="112" height="40">
+            <button type="button" class="pt-side__close" data-drawer-close aria-label="{{ __('portal.close_menu') }}">@include('portal.partials.icon', ['name' => 'close', 'size' => 22])</button>
         </div>
         <div class="pt-side__client">
             @if ($client?->logoUrl())
@@ -51,27 +68,39 @@
             @endif
             <span><strong title="{{ $client?->displayName() }}">{{ $client?->displayName() }}</strong><small>{{ __('portal.title') }}</small></span>
         </div>
-        <nav class="pt-nav">
-            @foreach ($nav as [$route, $key])
-                <a href="{{ route($route) }}" @class(['pt-nav__item', 'is-active' => request()->routeIs($route)]) @if(request()->routeIs($route)) aria-current="page" @endif>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="{{ $icons[$key] }}"/></svg>
-                    <span class="pt-nav__long">{{ __('portal.nav.'.$key) }}</span><span class="pt-nav__short">{{ __('portal.nav_short.'.$key) }}</span>
-                </a>
+        <nav class="pt-nav" aria-label="{{ __('portal.menu') }}">
+            @foreach ($groups as $g => $items)
+                @continue(! $items)
+                <details class="pt-nav__group" open data-navgroup="{{ $g }}">
+                    <summary class="pt-nav__heading"><span>{{ __('portal.nav_groups.'.$g) }}</span>@include('portal.partials.icon', ['name' => 'chevron', 'size' => 16, 'class' => 'pt-nav__chev'])</summary>
+                    @foreach ($items as $it)
+                        @php [$route, $icon, $badge] = $it; $label = $it[3] ?? $icon; $on = $active($route); @endphp
+                        <a href="{{ route($route) }}" @class(['pt-nav__item', 'is-active' => $on]) @if($on) aria-current="page" @endif>
+                            @include('portal.partials.icon', ['name' => $icon, 'size' => 20])
+                            <span class="pt-nav__label">{{ __('portal.nav5.'.$label) }}</span>
+                            @if ($badge)<span class="pt-nav__badge" aria-label="{{ $badge }}">{{ $badge > 99 ? '99+' : $badge }}</span>@endif
+                        </a>
+                    @endforeach
+                </details>
             @endforeach
         </nav>
         <p class="pt-side__foot">{{ __('portal.powered') }}</p>
     </aside>
+    <div class="pt-scrim" data-drawer-close hidden></div>
     <div class="pt-shell">
         <header class="pt-top">
             <div class="pt-top__lead">
+                <button type="button" class="pt-menubtn" data-drawer-open aria-controls="pt-side" aria-expanded="false" aria-label="{{ __('portal.menu') }}">@include('portal.partials.icon', ['name' => 'menu', 'size' => 24])</button>
                 <img class="pt-top__wafa" src="{{ asset('images/brand/wafa-logo-reversed.svg') }}" alt="WAFA" width="90" height="32">
                 @if ($coverage && ($coverage['data_through_label'] ?? null))
                     <span class="pt-through"><span class="pt-through__dot" aria-hidden="true"></span>{{ __('portal.coverage_through', ['date' => $coverage['data_through_label']]) }}</span>
                 @endif
             </div>
             <div class="pt-top__tools">
+                <a class="pt-bell" href="{{ route('client.notifications') }}" aria-label="{{ __('portal.notif.title') }}{{ $unread ? ' · '.__('portal.notif.unread', ['n' => $unread]) : '' }}">
+                    @include('portal.partials.icon', ['name' => 'bell', 'size' => 20])@if ($unread)<span class="pt-bell__n">{{ $unread > 9 ? '9+' : $unread }}</span>@endif</a>
                 <a class="pt-chipbtn" href="{{ route('client.locale', $rtl ? 'en' : 'ar') }}" lang="{{ $rtl ? 'en' : 'ar' }}" aria-label="{{ __('portal.language') }}"><span class="pt-long">{{ __('portal.language') }}</span><span class="pt-short" aria-hidden="true">{{ $rtl ? 'EN' : 'ع' }}</span></a>
-                <span class="pt-user" title="{{ $user?->name }}"><span class="pt-user__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user?->name ?? '?', 0, 1)) }}</span><span class="pt-user__name">{{ $user?->name }}</span></span>
+                <a class="pt-user" href="{{ route('client.account') }}" title="{{ $user?->name }}"><span class="pt-user__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user?->name ?? '?', 0, 1)) }}</span><span class="pt-user__name">{{ $user?->name }}</span></a>
                 <form method="post" action="{{ route('client.logout') }}">@csrf<button class="pt-chipbtn pt-chipbtn--ghost" type="submit" aria-label="{{ __('portal.sign_out') }}"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M10 17v-2h4V9h-4V7l-5 5 5 5zm9-14H12v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span class="pt-long">{{ __('portal.sign_out') }}</span></button></form>
             </div>
         </header>

@@ -66,7 +66,6 @@ function render(r) {
     }
     kpi('inpatient', compactMoney(k.inpatient.total), t(X.inpatient_sub, { lines: pct(k.inpatient.line_share), share: pct(k.inpatient.share) }));
     if (k.families != null) kpi('families', nf.format(k.families), null);
-    $('[data-k="through"]')?.classList.add('is-ready');
 
     insights(r);
     trend(m);

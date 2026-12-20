@@ -5,6 +5,7 @@ namespace App\Portal;
 use App\Models\Portal\AuditLog;
 use App\Models\Portal\Claim;
 use App\Models\Portal\Client;
+use App\Models\Portal\ImportBatch;
 use App\Models\Portal\Member;
 use App\Models\Portal\ValueMapping;
 use Illuminate\Support\Facades\DB;
@@ -197,7 +198,16 @@ class Catalog
                         'status' => $ok ? 'approved' : 'review', 'origin' => 'rule', 'approved_at' => $ok ? now() : null,
                         'claim_lines' => $o['lines'], 'members' => $o['members'], 'notes' => $note]);
                 } else {
-                    $m->forceFill(['claim_lines' => $o['lines'], 'members' => $o['members']])->save();
+                    $m->forceFill(['claim_lines' => $o['lines'], 'members' => $o['members']]);
+                    // A value still awaiting review that no admin has decided is re-checked against the (possibly extended)
+                    // rules, e.g. after an owner-confirmed alias was added. Admin decisions are never touched.
+                    if ($m->origin === 'rule' && $m->status === 'review') {
+                        [$canonical, $ok, $note] = $this->suggest($kind, $m->source_value);
+                        if ($ok) {
+                            $m->forceFill(['canonical' => $canonical, 'suggested' => $canonical, 'status' => 'approved', 'approved_at' => now(), 'notes' => $note]);
+                        }
+                    }
+                    $m->save();
                 }
             }
             // Values no longer present keep their decision (they may come back) but show zero counts.
@@ -282,10 +292,20 @@ class Catalog
                     Claim::query()->where('client_id', $cid)->whereIn('member_no', $chunk->all())->update(['region' => $region, 'region_source' => 'member']);
                 }
             }
-            // (2) A line without its own match inherits the region of its verified family, only when every member-matched
+            // (2) Exact staff / employee number (the Excel text marker "'" removed), current list, exactly one region.
+            // (3) Exact membership number, then exact staff number, in an OLDER Active Members snapshot (e.g. a member who
+            // has since left), exactly one region. Each line is updated at most once: only lines still without a region.
+            $current = Member::query()->forClient($cid)->published()->toBase()->get(['member_no', 'staff_no', 'region']);
+            $history = Member::query()->forClient($cid)->where('published', false)
+                ->whereIn('batch_id', ImportBatch::query()->forClient($cid)->where('type', 'members')->where('status', 'superseded')->select('id'))
+                ->toBase()->get(['member_no', 'staff_no', 'region']);
+            $this->linkBy($cid, $current, 'staff_no', 'staff');
+            $this->linkBy($cid, $history, 'member_no', 'history');
+            $this->linkBy($cid, $history, 'staff_no', 'history');
+            // (4) A line without its own match inherits the region of its verified family, only when every member-matched
             // line of that family carries one and the same region (never a guess between regions).
             if (($this->client->catalog['region_via_family'] ?? false) && $this->client->familyEnabled()) {
-                $fam = Claim::query()->where('client_id', $cid)->where('region_source', 'member')->whereNotNull('family_key')->toBase()
+                $fam = Claim::query()->where('client_id', $cid)->whereIn('region_source', ['member', 'staff', 'history'])->whereNotNull('family_key')->toBase()
                     ->selectRaw('family_key, MIN(region) as r, COUNT(DISTINCT region) as d')->groupBy('family_key')->get()
                     ->filter(fn ($f) => (int) $f->d === 1)->groupBy('r');
                 foreach ($fam as $region => $rows) {
@@ -298,6 +318,81 @@ class Catalog
         });
 
         return $this->summary();
+    }
+
+    /** An identifier as written in an insurer file, without the Excel text marker and surrounding blanks. */
+    public static function cleanId(?string $v): string
+    {
+        return trim((string) $v, " \t\n\r\0\x0B'\"");
+    }
+
+    /**
+     * Gives lines still without a region the region of member rows with the same exact identifier, only when every such
+     * row maps to one and the same region (an unmapped or conflicting row blocks the link).
+     */
+    protected function linkBy(int $cid, $rows, string $col, string $source): void
+    {
+        $map = [];
+        foreach ($rows as $r) {
+            $id = self::cleanId($r->{$col});
+            if ($id === '') {
+                continue;
+            }
+            $map[$id][] = $r->region;
+        }
+        $ok = [];
+        foreach ($map as $id => $regions) {
+            $u = array_unique($regions);
+            if (count($u) === 1 && $u[0] !== null) {
+                $ok[$id] = $u[0];
+            }
+        }
+        if (! $ok) {
+            return;
+        }
+        $by = [];
+        foreach (Claim::query()->where('client_id', $cid)->whereNull('region')->whereNotNull($col)->distinct()->pluck($col) as $raw) {
+            if (isset($ok[self::cleanId($raw)])) {
+                $by[$ok[self::cleanId($raw)]][] = $raw;
+            }
+        }
+        foreach ($by as $region => $raws) {
+            foreach (array_chunk($raws, 500) as $chunk) {
+                // Never for a line whose membership number IS in the current list: step (1) either linked it or left it
+                // unmapped as ambiguous, and a second identifier must not overrule that.
+                Claim::query()->where('client_id', $cid)->whereNull('region')->whereIn($col, $chunk)
+                    ->where(fn ($q) => $q->whereNull('member_no')->orWhereNotIn('member_no', Member::query()->forClient($cid)->published()->whereNotNull('member_no')->select('member_no')))
+                    ->update(['region' => $region, 'region_source' => $source]);
+            }
+        }
+    }
+
+    /**
+     * Adds an owner-confirmed alias to a canonical region or service group (e.g. "HO" for "HQ") and re-checks the values
+     * awaiting review. Returns false when the canonical value does not exist.
+     */
+    public function addAlias(string $kind, string $canonical, string $alias): bool
+    {
+        $slot = ['region' => 'regions', 'service' => 'service_groups'][$kind] ?? null;
+        $catalog = $this->client->catalog ?? [];
+        if (! $slot || trim($alias) === '') {
+            return false;
+        }
+        $found = false;
+        foreach ($catalog[$slot] ?? [] as $i => $e) {
+            $name = (string) (is_array($e) ? $e['name'] : $e);
+            if ($name === $canonical) {
+                $e = is_array($e) ? $e : ['name' => $name, 'aliases' => []];
+                $e['aliases'] = array_values(array_unique(array_merge($e['aliases'] ?? [], [trim($alias)])));
+                $catalog[$slot][$i] = $e;
+                $found = true;
+            }
+        }
+        if ($found) {
+            $this->client->forceFill(['catalog' => $catalog])->save();
+        }
+
+        return $found;
     }
 
     /** Rows without a derived plan label show the source plan (clients without a catalog, freshly staged rows). */
@@ -346,6 +441,8 @@ class Catalog
                 'plan_mapped' => $claims()->whereNotNull('plan_code')->count(),
                 'plan_unmapped' => $claims()->whereNull('plan_code')->count(),
                 'region_member' => $claims()->where('region_source', 'member')->count(),
+                'region_staff' => $claims()->where('region_source', 'staff')->count(),
+                'region_history' => $claims()->where('region_source', 'history')->count(),
                 'region_family' => $claims()->where('region_source', 'family')->count(),
                 'region_unlinked' => $claims()->whereNull('region')->count(),
                 'amount' => $amount($claims()),

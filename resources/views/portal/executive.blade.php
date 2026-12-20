@@ -15,10 +15,11 @@
             <strong class="pt-hero__value" data-x="total"><span class="pt-skel pt-skel--xl"></span></strong>
             <span class="pt-hero__exact" data-x="total_exact">&nbsp;</span>
         </div>
-        <p class="pt-hero__through">
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM5 8V6h14v2H5z"/></svg>
-            {{ __('portal.coverage_through', ['date' => $coverage['data_through_label'] ?? __('portal.not_published')]) }}
-        </p>
+        <ul class="pt-hero__report" aria-label="{{ __('portal.reporting.period') }}">
+            <li><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM5 8V6h14v2H5z"/></svg>
+                <span>{{ __('portal.coverage_through', ['date' => $coverage['data_through_label'] ?? __('portal.not_published')]) }}</span><span class="pt-hero__months" data-x="months_span"></span></li>
+            @if ($membersInfo['as_of_label'] ?? null)<li><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>{{ __('portal.reporting.members_as_of', ['date' => $membersInfo['as_of_label']]) }}</li>@endif
+        </ul>
     </div>
     <div class="pt-hero__side">
         <div class="pt-hero__spark"><canvas data-chart="spark" aria-hidden="true"></canvas></div>
@@ -60,9 +61,11 @@
     @endif
     <article class="pt-kpi" data-k="zero_lines"><span class="pt-kpi__icon pt-kpi__icon--sky" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm-3-8a3 3 0 1 0 6 0 3 3 0 0 0-6 0z"/></svg></span>
         <span class="pt-kpi__label">{{ __('portal.exec.zero_lines') }}</span><strong class="pt-kpi__value">—</strong><span class="pt-kpi__sub">{{ __('portal.exec.zero_lines_sub') }}</span></article>
-    <article class="pt-kpi" data-k="through"><span class="pt-kpi__icon pt-kpi__icon--teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10z"/></svg></span>
-        <span class="pt-kpi__label">{{ __('portal.exec.through') }}</span><strong class="pt-kpi__value pt-kpi__value--text">{{ $coverage['data_through_label'] ?? '—' }}</strong><span class="pt-kpi__sub" data-x="months_span">&nbsp;</span></article>
 </section>
+
+@if ($user->may('requests'))
+    @include('portal.requests.partials.dash', ['summary' => \App\Portal\Requests\RequestService::summary($user), 'types' => \App\Portal\Requests\RequestTypes::enabled($client)])
+@endif
 
 <section class="pt-insights" aria-label="{{ __('portal.exec.insights') }}">
     <h2 class="pt-section-title">{{ __('portal.exec.insights') }}</h2>

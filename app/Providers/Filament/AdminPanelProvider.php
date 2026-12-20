@@ -4,10 +4,12 @@ namespace App\Providers\Filament;
 
 use App\Filament\Auth\EditProfile;
 use App\Filament\Auth\Login;
+use App\Filament\Support\InitialsAvatar;
 use App\Filament\Widgets\AudienceBreakdown;
 use App\Filament\Widgets\LatestLeads;
 use App\Filament\Widgets\StatsOverview;
 use App\Filament\Widgets\TrafficChart;
+use App\Support\Brand;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -17,6 +19,7 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -33,9 +36,9 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->brandName('WAFA CMS')
-            ->brandLogo(asset('images/brand/wafa-logo.svg').'?v='.\App\Support\Brand::ASSET_VERSION)
+            ->brandLogo(asset('images/brand/wafa-logo.svg').'?v='.Brand::ASSET_VERSION)
             ->brandLogoHeight('2.1rem')
-            ->favicon(asset('images/brand/favicon-32.png').'?v='.\App\Support\Brand::ASSET_VERSION)
+            ->favicon(asset('images/brand/favicon-32.png').'?v='.Brand::ASSET_VERSION)
             ->login(Login::class)
             ->passwordReset()
             ->profile(EditProfile::class, isSimple: false)
@@ -45,8 +48,10 @@ class AdminPanelProvider extends PanelProvider
                     600 => '#0a7a84', 700 => '#08646d', 800 => '#075475', 900 => '#06435d', 950 => '#032a3c'],
                 'gray' => Color::Slate,
             ])
-            ->defaultAvatarProvider(\App\Filament\Support\InitialsAvatar::class)
+            ->defaultAvatarProvider(InitialsAvatar::class)
             ->sidebarCollapsibleOnDesktop()
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('60s')
             ->maxContentWidth('7xl')
             ->navigationGroups([
                 NavigationGroup::make('Content'),
@@ -60,7 +65,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([Dashboard::class])
-            ->widgets([\Filament\Widgets\AccountWidget::class, StatsOverview::class, TrafficChart::class, AudienceBreakdown::class, LatestLeads::class])
+            ->widgets([AccountWidget::class, StatsOverview::class, TrafficChart::class, AudienceBreakdown::class, LatestLeads::class])
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,

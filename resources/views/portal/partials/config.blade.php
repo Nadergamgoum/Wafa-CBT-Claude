@@ -21,5 +21,10 @@
             'hide_dependents' => __('portal.hide_dependents'), 'unlinked' => __('portal.members_unlinked'), 'family_size' => __('portal.family.size'),
             'members_view' => __('portal.members_view'), 'open_analysis' => __('portal.open_analysis')],
     ], $extra ?? []);
+    // V5: readable medical-service labels (the original values stay in the data and in WAFA exports).
+    foreach (config('portal.service_labels', []) as $raw => $labels) {
+        $portalConfig['i18n']['v'][$raw] = $labels[app()->getLocale()] ?? $labels['en'] ?? $raw;
+    }
+    $portalConfig['endpoints']['requestNew'] = route('client.requests.index');
 @endphp
 <script type="application/json" id="portal-config">{!! json_encode($portalConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>

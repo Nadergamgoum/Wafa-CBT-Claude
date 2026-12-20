@@ -87,6 +87,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('portal-api', fn (Request $request) => Limit::perMinute(120)->by('pa:'.($request->user('client')?->id ?? $request->ip())));
         RateLimiter::for('portal-export', fn (Request $request) => Limit::perMinutes(10, 5)->by('pe:'.($request->user('client')?->id ?? $request->ip())));
+        RateLimiter::for('portal-requests', fn (Request $request) => Limit::perMinute(20)->by('pr:'.($request->user('client')?->id ?? $request->ip())));
         RateLimiter::for('tracking', fn (Request $request) => Limit::perMinute(90)->by('trk:'.$request->ip()));
 
         // Any content change invalidates the public read cache.

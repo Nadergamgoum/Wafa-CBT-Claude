@@ -18,18 +18,22 @@ class ClientUser extends Authenticatable
 
     /** Role → permissions. Member identity additionally requires the client's member_level_access switch. */
     public const PERMISSIONS = [
-        'client_admin' => ['dashboard', 'claim_lines', 'member_identity', 'members', 'members_export'],
-        'analyst' => ['dashboard', 'claim_lines', 'member_identity', 'members'],
+        'client_admin' => ['dashboard', 'claim_lines', 'member_identity', 'members', 'members_export', 'requests', 'requests_all', 'users_manage'],
+        'analyst' => ['dashboard', 'claim_lines', 'member_identity', 'members', 'requests'],
         'viewer' => ['dashboard'],
     ];
 
     protected $attributes = ['role' => 'viewer', 'is_active' => true];
 
+    /** Roles a Client Administrator may give when inviting colleagues (never their own level: no privilege escalation). */
+    public const INVITABLE_ROLES = ['analyst', 'viewer'];
+
     protected $fillable = ['client_id', 'name', 'email', 'password', 'role', 'is_active', 'locale', 'last_login_at'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'email_token_hash', 'setup_token_hash'];
 
-    protected $casts = ['is_active' => 'boolean', 'last_login_at' => 'datetime', 'password' => 'hashed'];
+    protected $casts = ['is_active' => 'boolean', 'last_login_at' => 'datetime', 'password' => 'hashed', 'email_token_expires_at' => 'datetime',
+        'setup_expires_at' => 'datetime', 'password_changed_at' => 'datetime', 'session_epoch' => 'integer'];
 
     public function setEmailAttribute(?string $value): void
     {
@@ -39,6 +43,12 @@ class ClientUser extends Authenticatable
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    /** Invited, password not chosen yet. */
+    public function pendingSetup(): bool
+    {
+        return $this->setup_token_hash !== null;
     }
 
     public function may(string $ability): bool

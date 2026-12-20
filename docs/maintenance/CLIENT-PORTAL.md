@@ -266,6 +266,54 @@ Headers are matched with Arabic letters preserved (alef forms unified).
   excess (preserved, **not attributed**). Separate from Offline: nothing is deducted or attributed automatically and no balance is shown until verified
   approvals are recorded (future accounting phase).
 
+## V5: navigation, Employees & Families, historical members, Service Requests, Profile & Security
+
+**Navigation.** Grouped sidebar (Insights · People · Services · Account), collapsible groups (remembered per browser),
+off-canvas drawer below 1024 px (mirrored in Arabic), notification bell with unread count, avatar → My Profile & Security.
+
+**Employees & Families** (`/client/employees`, needs `member_identity`): search by name, membership number or staff number
+(historical employees included, status never shown). Family cards show the principal, every dependant, individual and family
+totals, service and provider breakdowns. Paid claims load only when asked. Family total = sum of its members (tested).
+
+**Principal names** (`App\Portal\PrincipalResolver`): explicit principal line in the consumption data → current Active
+Members list (principal number) → older (superseded) Active Members snapshots → staff-number linkage (suffix base, a single
+PRINCIPAL row). Never by name similarity. Unresolved families show a family reference (`XXXX-XXXX`).
+Admin: **Client Portal → Member history** lists snapshots with provenance, an audited reference search and the coverage report
+(principal sources, region linkage lines/amounts, raw plan texts not mapped to a tier).
+
+**Regions.** `HO` is an owner-confirmed alias of `HQ` (config + `portal:catalog <client> --alias=region:HQ=HO`).
+Linkage order: membership number (current list, single region) → staff number (current list) → membership/staff number in older
+snapshots → verified family. Steps 2–3 never touch a line whose membership number is in the current list (ambiguous stays
+unmapped). Each line is updated once; amounts never change. Lines whose person is in no members snapshot stay without region.
+
+**Services.** Raw sub-categories are kept; client labels come from `portal.service_labels` (e.g. Ambulatory → "Outpatient
+services (radiology, labs, physiotherapy & other)"). Ambulatory is not split further (no field supports it).
+
+**Service Requests** (`/client/requests`): Member addition, Member deletion (never removes a member), Urgent (no guaranteed
+turnaround or insurer decision), Death / Life / Disability claim (policy may differ; no automatic decision). Drafts are private
+to their author; submission validates per type and per client settings (Admin → Clients → Service requests: enabled types,
+documents required, document list, instructions). Reference `SR-YYYY-NNNNN`. Statuses: Draft, Submitted, Under review,
+Additional information required, In progress, Sent to insurer, Completed, Rejected / not approved, Cancelled. "Completed" with
+an insurer outcome requires an uploaded WAFA response file; a rejection requires a reason.
+Admin: **Client Portal → Service requests** (tabs, filters, detail page with reply, request documents, status, assign,
+internal note, response upload, single-file and ZIP download). Internal notes/files and staff names are never shown to clients.
+
+**Documents.** Private disk (`storage/app/private/service-requests/<client>/…`), type + content checks (PDF/JPG/PNG/WEBP/DOCX/XLSX,
+10 MB, 10 files; PDFs with JavaScript refused), signed 10-minute links that also require an authorised session, every download
+audited. Retention: `php artisan portal:requests-retention --days=2555` (dry run) / `--apply`.
+
+**Notifications.** In-portal (bell + `/client/notifications`) and Filament database notifications for WAFA. Emails use the
+existing SMTP settings, contain only the reference, type and a link (no names, health data or attachments), are sent after the
+transaction commits, are deduplicated for 120 s and never break the request when mail fails. Recipients and bilingual templates:
+**Settings → Request notifications**.
+
+**My Profile & Security** (`/client/account`): display name and language; password change (current password, 12+ chars with
+upper/lower/number/symbol) signs out other sessions; email change needs the link sent to the new address. Users can never change
+their role or client. Client Administrators invite Analysts/Viewers (72-hour setup link) and can deactivate non-admin users.
+
+Known limits: ClamAV is optional (`shell_exec` is disabled on the shared host); quick repeated identical events within 120 s send
+one notice; historical directory depends on superseded snapshots being retained.
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:

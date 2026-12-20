@@ -31,7 +31,7 @@ class AuthController extends Controller
 
         // Same message and similar timing whether or not the account exists.
         $ok = $user ? Hash::check($data['password'], $user->password) : Hash::check($data['password'], self::DUMMY_HASH);
-        if (! $ok || ! $user->is_active || ! $user->client?->usable()) {
+        if (! $ok || ! $user->is_active || $user->pendingSetup() || ! $user->client?->usable()) {
             if ($user) {
                 AuditLog::record('login.failed', $user->client_id, ['user' => $user->id]);
             }
@@ -40,6 +40,7 @@ class AuthController extends Controller
 
         Auth::guard('client')->login($user);
         $request->session()->regenerate();
+        $request->session()->put('portal_epoch', (int) $user->session_epoch);
         $user->forceFill(['last_login_at' => now()])->save();
         AuditLog::record('login', $user->client_id, ['user' => $user->id]);
 

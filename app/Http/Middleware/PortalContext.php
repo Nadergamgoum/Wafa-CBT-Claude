@@ -18,7 +18,10 @@ class PortalContext
         abort_unless(config('portal.enabled'), 404);
 
         $user = auth('client')->user();
-        if ($user && (! $user->is_active || ! $user->client?->usable())) {
+        // V5: a password change (or deactivation) bumps the user's session epoch; other sessions end. Sessions from before
+        // V5 carry no epoch and count as 0, so they end at the first password change.
+        $stale = $user && (int) $request->session()->get('portal_epoch', 0) !== (int) $user->session_epoch;
+        if ($user && (! $user->is_active || ! $user->client?->usable() || $stale)) {
             auth('client')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

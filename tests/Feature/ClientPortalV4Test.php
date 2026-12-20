@@ -189,7 +189,7 @@ class ClientPortalV4Test extends TestCase
     {
         $variants = ['Kazyon - Behira' => 'Behaira', 'KAZYON-BEHIRA' => 'Behaira', 'Kazyon – Behira' => 'Behaira', 'KAZYON-10th of Ramadan' => '10 Ramadan',
             'KAZYON-10_Ramadan' => '10 Ramadan', 'KAZYON-NEW GIZA' => 'New Giza', 'Kazyon-Old Giza' => 'Old Giza', 'KAZYON-HQ' => 'HQ', 'HQ' => 'HQ',
-            'Kazyon - Assiut' => 'Assiut', 'KAZYON - SADAT' => 'Sadat', 'KAZYON HO' => null, 'Kazyon - Mars' => null];
+            'Kazyon - Assiut' => 'Assiut', 'KAZYON - SADAT' => 'Sadat', 'KAZYON HO' => 'HQ', 'Kazyon - Mars' => null];
         $k = 0;
         foreach ($variants as $raw => $_) {
             $this->member(++$k, $raw);
@@ -200,7 +200,9 @@ class ClientPortalV4Test extends TestCase
             $this->assertSame($expected, Member::where('member_no', 'M'.++$k)->value('region'), $raw);
             $this->assertSame($raw, Member::where('member_no', 'M'.$k)->value('branch'), 'raw value preserved');
         }
-        $this->assertSame('review', $this->mapping('region', 'KAZYON HO')->status, 'HO is not guessed to be HQ');
+        // V5: the client confirmed that HO means HQ, so HO is an approved alias (it was kept for review before).
+        $this->assertSame('approved', $this->mapping('region', 'KAZYON HO')->status, 'HO = HQ (client-confirmed alias)');
+        $this->assertSame('review', $this->mapping('region', 'Kazyon - Mars')->status, 'unknown regions are never guessed');
         $regions = Member::where('client_id', $this->client->id)->whereNotNull('region')->distinct()->orderBy('region')->pluck('region')->all();
         $this->assertSame(['10 Ramadan', 'Assiut', 'Behaira', 'HQ', 'New Giza', 'Old Giza', 'Sadat'], $regions, 'seven canonical regions, no duplicates');
         foreach ($regions as $r) {
@@ -528,6 +530,7 @@ class ClientPortalV4Test extends TestCase
         }
         foreach ($bodies as $i => $b) {
             $b = str_replace('wire\\:offline', '', $b); // Livewire's injected framework CSS, not data
+            $b = str_replace('member_deletion', '', $b); // V5 "Member deletion" service-request type (a request, never a member status)
             foreach (['ZZCLASS', 'Insurance class', 'amount_original', 'amount_offline', 'offline', 'Offline', 'estimate', 'deletion', '2026-11-01',
                 'plan_code', 'region_source', 'Kazyon Plan', 'proportional', 'service_groups', 'is_estimate', 'insurer-confirmed'] as $needle) {
                 $this->assertStringNotContainsString($needle, $b, "body $i leaks '$needle'");
@@ -601,7 +604,7 @@ class ClientPortalV4Test extends TestCase
         $this->assertContains('Plan', $sheet['headers']);
         $this->assertContains('Region', $sheet['headers']);
         $this->assertNotContains('Class', $sheet['headers']);
-        $this->assertCount(1, $sheet['rows'], 'region filter (canonical)');
+        $this->assertCount(2, $sheet['rows'], 'region filter (canonical; HO = HQ since V5)');
         $this->assertStringContainsString('Plan A', json_encode($sheet['rows']));
         $this->assertStringNotContainsString('Kazyon Plan', json_encode($sheet['rows']));
 

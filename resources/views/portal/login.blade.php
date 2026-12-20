@@ -11,6 +11,7 @@
         <p class="pt-eyebrow">{{ __('portal.portal') }}</p>
         <h1>{{ __('portal.login_title') }}</h1>
         <p class="pt-muted">{{ __('portal.login_intro') }}</p>
+        @if (session('portal_status'))<p class="pt-flash" role="status">{{ session('portal_status') }}</p>@endif
         <form method="post" action="{{ url('/client/login') }}" class="pt-form" novalidate>
             @csrf
             <label class="pt-field"><span>{{ __('portal.email') }}</span>

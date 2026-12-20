@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Portal\Clients;
 
 use App\Filament\Concerns\PortalAdminOnly;
 use App\Models\Portal\Client;
+use App\Portal\Requests\RequestTypes;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -85,6 +86,15 @@ class ClientResource extends Resource
                         ]),
                     Toggle::make('catalog.region_via_family')->label('Lines without their own Active-Members match take their verified family\'s region (only when it is unique)'),
                 ]),
+            Section::make('Service requests')->collapsible()->collapsed()->columns(2)
+                ->description('Which request types this client\'s users can submit, the documents listed for each, and whether at least one document is required to submit. Nothing here grants coverage or decides eligibility.')
+                ->schema(collect(RequestTypes::all())->map(fn ($def, $type) => Section::make(__('portal.req.types.'.$type.'.title', [], 'en'))->compact()->columns(2)->schema([
+                    Toggle::make("service_settings.types.$type.enabled")->label('Enabled')->formatStateUsing(fn ($state) => $state ?? true),
+                    Toggle::make("service_settings.types.$type.require_documents")->label('Require a document to submit')->formatStateUsing(fn ($state) => $state ?? $def['require_documents']),
+                    TagsInput::make("service_settings.types.$type.documents")->label('Document checklist (leave empty for the default)')->columnSpanFull()
+                        ->placeholder(implode(' · ', array_map(fn ($d) => __('portal.req.docs.'.$d, [], 'en'), $def['documents']))),
+                    Textarea::make("service_settings.types.$type.instructions")->label('Instructions shown on the form')->rows(2)->maxLength(600)->columnSpanFull(),
+                ]))->values()->all()),
         ]);
     }
 

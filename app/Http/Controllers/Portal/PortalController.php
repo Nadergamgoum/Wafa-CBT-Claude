@@ -53,6 +53,15 @@ class PortalController extends Controller
         return view('portal.analysis', $this->context($request));
     }
 
+    /** Employees & Families: search, family cards, member detail (claims only on explicit request). */
+    public function employees(Request $request)
+    {
+        $user = $request->user('client');
+        abort_unless($user->may('dashboard') && $user->may('member_identity'), 403);
+
+        return view('portal.employees', $this->context($request));
+    }
+
     public function members(Request $request)
     {
         abort_unless($request->user('client')->may('members'), 403);

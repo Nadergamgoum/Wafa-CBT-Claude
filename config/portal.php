@@ -43,7 +43,7 @@ return [
                 ['code' => 'B', 'label' => 'Plan B', 'limit' => 60000],
             ],
             'regions' => [
-                ['name' => 'HQ', 'aliases' => ['Head Office', 'Headquarters']],
+                ['name' => 'HQ', 'aliases' => ['Head Office', 'Headquarters', 'HO']], // HO = HQ confirmed by the client (V5)
                 ['name' => 'Assiut', 'aliases' => ['Asyut']],
                 ['name' => 'Behaira', 'aliases' => ['Behira', 'Beheira', 'Buhaira']],
                 ['name' => '10 Ramadan', 'aliases' => ['10th of Ramadan', '10th Ramadan', 'Tenth of Ramadan']],
@@ -52,7 +52,8 @@ return [
                 ['name' => 'Sadat', 'aliases' => ['Sadat City']],
             ],
             'service_groups' => [
-                ['name' => 'Surgery / Operations', 'aliases' => ['Surgery', 'Operations', 'Surgical Operations']],
+                // "In-Hospital" = hospital procedures and operations (client business meaning, V5).
+                ['name' => 'Surgery / Operations', 'aliases' => ['Surgery', 'Operations', 'Surgical Operations', 'In-Hospital']],
                 ['name' => 'Radiology', 'aliases' => ['Radiology', 'Imaging']],
                 ['name' => 'Laboratory Tests', 'aliases' => ['Laboratory', 'Lab', 'Lab Tests', 'Laboratory Tests']],
                 ['name' => 'Medication / Pharmacy', 'aliases' => ['Prescription Medicine', 'Medication', 'Medicine', 'Pharmacy']],
@@ -80,6 +81,40 @@ return [
             ],
             'region_via_family' => true,
         ],
+    ],
+
+    /*
+    | Readable client-facing labels for the insurer's service (sub-category) values. The source value is never changed;
+    | only its display label. "Ambulatory" mixes radiology, laboratory, physiotherapy and other outpatient services, so it
+    | is never presented (or allocated) as radiology or laboratory work alone.
+    */
+    'service_labels' => [
+        'In-Hospital' => ['en' => 'In-hospital procedures & operations', 'ar' => 'العمليات والإجراءات داخل المستشفى'],
+        'Ambulatory' => ['en' => 'Outpatient services (radiology, labs, physiotherapy & other)', 'ar' => 'الخدمات الخارجية (أشعة وتحاليل وعلاج طبيعي وغيرها)'],
+        'Prescription Medicine' => ['en' => 'Medications', 'ar' => 'الأدوية'],
+        'Doctors Visit' => ['en' => 'Doctor consultations', 'ar' => 'كشوفات الأطباء'],
+        'Dental' => ['en' => 'Dental care', 'ar' => 'طب الأسنان'],
+        'Optical' => ['en' => 'Optical care', 'ar' => 'البصريات'],
+    ],
+
+    /*
+    | Service requests (V5). Types, their client form steps and the statuses each type may use. Per-client overrides
+    | (enabled types, required documents) live in portal_clients.service_settings and are edited in Admin.
+    */
+    'requests' => [
+        'max_file_mb' => 10,
+        'max_files' => 10,
+        // Extension => accepted sniffed MIME types. Executables, scripts, archives and macro-enabled Office files are refused.
+        'file_types' => [
+            'pdf' => ['application/pdf'],
+            'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'], 'png' => ['image/png'], 'webp' => ['image/webp'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream'],
+            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'],
+        ],
+        // Days after a request is closed before its files may be purged by `portal:requests-retention` (metadata is kept).
+        'retention_days' => (int) env('PORTAL_REQUEST_RETENTION_DAYS', 2555),
+        // Optional ClamAV daemon socket (unix:///path or tcp://host:port). Shared hosting has none: built-in checks apply.
+        'clamav' => env('PORTAL_CLAMAV_SOCKET'),
     ],
 
     // Time zone used for reporting dates and "last updated" stamps shown to clients and admins.

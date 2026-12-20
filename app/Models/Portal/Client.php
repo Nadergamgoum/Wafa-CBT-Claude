@@ -13,7 +13,7 @@ class Client extends Model
     protected $table = 'portal_clients';
 
     protected $fillable = ['name', 'name_ar', 'slug', 'logo_path', 'currency', 'is_active', 'is_demo',
-        'member_level_access', 'small_group_threshold', 'notes', 'field_access', 'family_link', 'catalog'];
+        'member_level_access', 'small_group_threshold', 'notes', 'field_access', 'family_link', 'catalog', 'service_settings'];
 
     /** How claim lines are grouped into families (see App\Portal\FamilyLinker). */
     public const FAMILY_LINKS = [
@@ -24,7 +24,7 @@ class Client extends Model
     ];
 
     protected $casts = ['is_active' => 'boolean', 'is_demo' => 'boolean', 'member_level_access' => 'boolean',
-        'small_group_threshold' => 'integer', 'field_access' => 'array', 'catalog' => 'array'];
+        'small_group_threshold' => 'integer', 'field_access' => 'array', 'catalog' => 'array', 'service_settings' => 'array'];
 
     public function users(): HasMany
     {

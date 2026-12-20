@@ -55,10 +55,25 @@ class FamilyQuery
             ->selectRaw("family_key, MAX(CASE WHEN family_role = 'principal' THEN member_name END) as principal, MAX(CASE WHEN family_role = 'principal' THEN staff_no END) as staff, MAX(member_name) as any_name")
             ->groupBy('family_key')->get()->keyBy('family_key');
 
+        $resolver = new PrincipalResolver($this->filters->user->client_id);
+        $name = function ($key) use ($heads, $resolver) {
+            if (! $this->fa('member_name')) {
+                return [null, null];
+            }
+            if ($n = $heads[$key]->principal ?? null) {
+                return [$n, 'claims'];
+            }
+            $r = $resolver->resolve($key);
+
+            return [$r['name'], $r['source']];
+        };
+
         return [
             'data' => collect($p->items())->map(fn ($r) => array_filter([
                 'key' => $r->family_key,
-                'principal' => $this->fa('member_name') ? ($heads[$r->family_key]->principal ?? null) : null,
+                'reference' => PrincipalResolver::reference($r->family_key),
+                'principal' => ($n = $name($r->family_key))[0],
+                'principal_source' => $n[1],
                 'principal_known' => (bool) ($heads[$r->family_key]->principal ?? null),
                 'staff_no' => $this->fa('staff_no') ? ($heads[$r->family_key]->staff ?? null) : null,
                 'members' => (int) $r->members, 'lines' => (int) $r->line_count, 'paid_lines' => (int) $r->paid, 'total' => round((float) $r->total, 2),
@@ -125,7 +140,10 @@ class FamilyQuery
         $tot = $q()->selectRaw('COALESCE(SUM(amount),0) as total, '.ClaimAnalytics::PAID.' as paid, '.ClaimAnalytics::ZERO.' as zero')->first();
         $principal = collect($members)->firstWhere('role', 'principal');
 
-        return ['key' => $key, 'total' => round((float) $tot->total, 2), 'paid_lines' => (int) $tot->paid, 'zero_lines' => (int) $tot->zero,
+        $resolved = $principal === null && $this->fa('member_name') ? (new PrincipalResolver($this->filters->user->client_id))->resolve($key) : null;
+
+        return ['key' => $key, 'reference' => PrincipalResolver::reference($key), 'principal_name' => $resolved['name'] ?? null,
+            'principal_source' => $resolved['source'] ?? ($principal ? 'claims' : null), 'total' => round((float) $tot->total, 2), 'paid_lines' => (int) $tot->paid, 'zero_lines' => (int) $tot->zero,
             'size' => count($members), 'principal_known' => $principal !== null, 'members' => $members, 'combined' => $combined];
     }
 }

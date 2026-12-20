@@ -17,6 +17,7 @@ class PortalCatalog extends Command
 {
     protected $signature = 'portal:catalog {client : Client id or slug} {--preset= : Preset key from config/portal.php}
         {--force : Replace an existing catalog with the preset} {--exception-pool= : Exception pool (EGP) for the latest policy, when not set}
+        {--alias=* : Owner-confirmed alias, "region:HQ=HO" (kind:canonical=alias); re-checks values awaiting review}
         {--dry-run : Only show the current summary}';
 
     protected $description = 'Configure and apply a client catalog (plan / region / service mappings; derived columns only)';
@@ -42,6 +43,20 @@ class PortalCatalog extends Command
             if ($applied) {
                 AuditLog::record('catalog.preset', $client->id, ['preset' => $preset]);
             }
+        }
+        foreach ((array) $this->option('alias') as $spec) {
+            if (preg_match('/^(region|service):([^=]+)=(.+)$/u', (string) $spec, $m) !== 1) {
+                $this->error("Invalid alias \"$spec\" (expected kind:canonical=alias).");
+
+                return self::FAILURE;
+            }
+            if (! $catalog->addAlias($m[1], trim($m[2]), trim($m[3]))) {
+                $this->error("Unknown {$m[1]} \"{$m[2]}\".");
+
+                return self::FAILURE;
+            }
+            AuditLog::record('catalog.alias_added', $client->id, ['kind' => $m[1], 'canonical' => trim($m[2]), 'alias' => trim($m[3]), 'by' => 'owner-confirmed']);
+            $this->line("Alias added to {$m[1]} \"".trim($m[2]).'".');
         }
         if (($pool = $this->option('exception-pool')) !== null) {
             $policy = Period::query()->forClient($client->id)->orderByDesc('starts_on')->first();

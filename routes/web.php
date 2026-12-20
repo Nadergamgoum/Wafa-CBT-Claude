@@ -6,8 +6,10 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InsightController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\Portal\AccountController as PortalAccount;
 use App\Http\Controllers\Portal\AuthController as PortalAuth;
 use App\Http\Controllers\Portal\PortalController as Portal;
+use App\Http\Controllers\Portal\RequestController as PortalRequests;
 use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\ServiceController;
@@ -32,6 +34,10 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
     Route::get('login', [PortalAuth::class, 'show'])->name('login');
     Route::post('login', [PortalAuth::class, 'login'])->middleware('throttle:portal-login');
     Route::get('locale/{locale}', [PortalAuth::class, 'locale'])->whereIn('locale', ['en', 'ar'])->name('locale');
+    // V5: invited colleagues choose their password; e-mail address changes are confirmed from the new mailbox.
+    Route::get('setup/{token}', [PortalAccount::class, 'setupForm'])->where('token', '[A-Za-z0-9]{64}')->name('setup');
+    Route::post('setup/{token}', [PortalAccount::class, 'setup'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:portal-login');
+    Route::get('account/email/{token}', [PortalAccount::class, 'verifyEmail'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:portal-login')->name('account.email.verify');
     Route::middleware('auth:client')->group(function () {
         Route::post('logout', [PortalAuth::class, 'logout'])->name('logout');
         Route::get('dashboard', [Portal::class, 'dashboard'])->name('dashboard');
@@ -41,7 +47,29 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
         Route::get('zero-value', fn () => redirect()->route('client.dashboard'));
         Route::get('active-members', [Portal::class, 'members'])->name('members');
         Route::post('active-members/export', [Portal::class, 'exportMembers'])->middleware('throttle:portal-export')->name('members.export');
+        Route::get('employees', [Portal::class, 'employees'])->name('employees');
+        // V5: service requests (cards, drafts, tracking, two-way messages, private documents).
+        Route::get('requests', [PortalRequests::class, 'hub'])->name('requests.index');
+        Route::get('requests/mine', [PortalRequests::class, 'index'])->name('requests.mine');
+        Route::get('requests/new/{type}', [PortalRequests::class, 'create'])->where('type', '[a-z_]+')->name('requests.create');
+        Route::post('requests/new/{type}', [PortalRequests::class, 'store'])->where('type', '[a-z_]+')->middleware('throttle:portal-requests')->name('requests.store');
+        Route::get('requests/{reference}', [PortalRequests::class, 'show'])->name('requests.show');
+        Route::post('requests/{reference}', [PortalRequests::class, 'update'])->middleware('throttle:portal-requests')->name('requests.update');
+        Route::post('requests/{reference}/reply', [PortalRequests::class, 'reply'])->middleware('throttle:portal-requests')->name('requests.reply');
+        Route::post('requests/{reference}/cancel', [PortalRequests::class, 'cancel'])->name('requests.cancel');
+        Route::get('requests/{reference}/files/{file}', [PortalRequests::class, 'file'])->whereNumber('file')->name('requests.file');
+        Route::get('notifications', [PortalRequests::class, 'notifications'])->name('notifications');
+        Route::post('notifications/read', [PortalRequests::class, 'readAll'])->name('notifications.read');
+        // V5: My profile & security; Client Administrators manage their organisation's portal users.
+        Route::get('account', [PortalAccount::class, 'show'])->name('account');
+        Route::post('account/profile', [PortalAccount::class, 'profile'])->name('account.profile');
+        Route::post('account/password', [PortalAccount::class, 'password'])->middleware('throttle:portal-login')->name('account.password');
+        Route::post('account/email', [PortalAccount::class, 'email'])->middleware('throttle:portal-login')->name('account.email');
+        Route::get('account/users', [PortalAccount::class, 'users'])->name('account.users');
+        Route::post('account/users', [PortalAccount::class, 'invite'])->middleware('throttle:portal-requests')->name('account.users.invite');
+        Route::post('account/users/{id}', [PortalAccount::class, 'toggle'])->whereNumber('id')->name('account.users.toggle');
         Route::prefix('api')->name('api.')->middleware('throttle:portal-api')->group(function () {
+            Route::post('request-members', [PortalRequests::class, 'memberSearch'])->name('request.members');
             // POST (CSRF-protected): filter values, names and numbers never appear in URLs or access logs.
             Route::post('overview', [Portal::class, 'overview'])->name('overview');
             Route::post('summary', [Portal::class, 'summary'])->name('summary');
