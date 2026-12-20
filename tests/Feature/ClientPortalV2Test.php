@@ -312,7 +312,7 @@ class ClientPortalV2Test extends TestCase
         $this->assertEqualsWithDelta(350, $all['kpis']['total'], 0.001);
         $this->assertSame('insurance', $all['monthly'][0]['kind']);
         $this->assertSame([1, 2], array_column($all['monthly'], 'index'));
-        $this->assertFalse($all['has_estimates']);
+        $this->assertArrayNotHasKey('has_estimates', $all, 'V4: nothing flags estimates to clients');
         $this->assertArrayNotHasKey('updated_label', $all['coverage']);
         $this->assertSame('24 June 2026', $all['coverage']['data_through_label']);
 
@@ -504,7 +504,7 @@ class ClientPortalV2Test extends TestCase
         }
         $this->assertSame(0, Claim::where('is_estimate', true)->count());
         $r = $this->actingAs($this->user(), 'client')->postJson('/client/api/summary')->json();
-        $this->assertFalse($r['has_estimates']);
+        $this->assertArrayNotHasKey('has_estimates', $r);
         $this->assertEqualsWithDelta(4000, $r['kpis']['total'], 0.001);
     }
 
@@ -530,14 +530,13 @@ class ClientPortalV2Test extends TestCase
         $this->assertEqualsWithDelta(400, (float) Claim::where('is_estimate', true)->where('published', true)->sum('amount'), 0.001);
         $u = $this->user();
         $r = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary')->json();
-        $this->assertTrue($r['has_estimates']);
+        $this->assertArrayNotHasKey('has_estimates', $r, 'V4: no Offline note or flag for clients');
         $this->assertEqualsWithDelta(5400, $r['kpis']['total'], 0.001);
         $this->assertSame(3, $r['kpis']['lines'], 'estimates never inflate claim line counts');
         $this->client->update(['member_level_access' => true]);
         $records = 0;
         foreach ($this->actingAs($u->fresh(), 'client')->postJson('/client/api/people', ['q' => 'TEST'])->json('items') as $p) {
-            $records += $this->actingAs($u->fresh(), 'client')->postJson('/client/api/person/claims', ['ref' => $p['ref']])->json('total')
-                + $this->actingAs($u->fresh(), 'client')->postJson('/client/api/person/claims', ['ref' => $p['ref'], 'kind' => 'zero'])->json('total');
+            $records += $this->actingAs($u->fresh(), 'client')->postJson('/client/api/person/claims', ['ref' => $p['ref']])->json('total');
         }
         $this->assertSame(3, $records, 'estimates are not client-visible records');
         $json = json_encode($r);
@@ -558,7 +557,7 @@ class ClientPortalV2Test extends TestCase
 
         OfflineAdjustments::unpublish($adj->fresh());
         $this->assertSame(0, Claim::where('is_estimate', true)->where('published', true)->count());
-        $this->assertFalse($this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary')->json('has_estimates'));
+        $this->assertEqualsWithDelta(5000, $this->actingAs($u->fresh(), 'client')->postJson('/client/api/summary')->json('kpis.total'), 0.001);
     }
 
     public function test_publication_is_refused_when_actual_data_changed_after_calculation(): void
@@ -598,12 +597,14 @@ class ClientPortalV2Test extends TestCase
         $this->assertStringStartsWith(AdjustedWorkbook::DIR.'/', $e->stored_path);
 
         $sheet = Reader::read(AdjustedWorkbook::path($e));
-        $this->assertSame(SyntheticWorkbooks::CONSUMPTION_HEADERS, $sheet['headers'], 'original columns and order');
+        $this->assertSame(array_merge(SyntheticWorkbooks::CONSUMPTION_HEADERS, ['OFFLINE ADDITION', 'FINAL ADJUSTED AMOUNT']), $sheet['headers'], 'original columns and order, then offline + final');
         $h = array_flip($sheet['headers']);
         $original = array_slice($sheet['rows'], 0, 3);
         $this->assertSame(['2026-05-03', '2026-05-01', '2026-05-02'], array_column($original, $h['CLAIM DATE']), 'original row order; month-2 line excluded');
         $sum = array_sum(array_map(fn ($r) => (float) $r[$h['AMOUNT PAID BY RISK CARRIER']], $sheet['rows']));
-        $this->assertEqualsWithDelta(900, $sum, 0.001);
+        $this->assertEqualsWithDelta(600, $sum, 0.001, 'the insurer amount column keeps the actual amounts');
+        $this->assertEqualsWithDelta(900, array_sum(array_map(fn ($r) => (float) $r[$h['FINAL ADJUSTED AMOUNT']], $sheet['rows'])), 0.001);
+        $this->assertEqualsWithDelta(300, array_sum(array_map(fn ($r) => (float) $r[$h['OFFLINE ADDITION']], $sheet['rows'])), 0.001);
         $this->assertSame(3 + $e->added_rows, count($sheet['rows']));
 
         // A second preparation is a new version; tampering with a stored workbook is detected.

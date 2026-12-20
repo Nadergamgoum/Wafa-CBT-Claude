@@ -18,7 +18,7 @@ class ClaimFilters
 {
     /** Exact-match dimension filters: request key => column. */
     public const DIMENSIONS = [
-        'plan' => 'plan', 'class' => 'class', 'sub_category' => 'sub_category', 'coverage' => 'coverage_code',
+        'plan' => 'plan_label', 'region' => 'region', 'sub_category' => 'sub_category', 'coverage' => 'coverage_code',
         'medical_category' => 'medical_category', 'icd' => 'icd_code', 'diagnosis' => 'diagnosis', 'provider' => 'provider',
         'status' => 'claim_status', 'relation' => 'relation', 'gender' => 'gender',
     ];

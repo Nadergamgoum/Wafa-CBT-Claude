@@ -80,9 +80,20 @@ class AdjustedWorkbook
         if ($amountIdx === null) {
             throw new RuntimeException('The original layout has no mapped amount column.');
         }
+        // Estimates on an insurer layout: the original amount stays as is, the Offline addition and the final amount get
+        // their own columns (the prepared-workbook layout: original + offline = final).
+        $extended = false;
+        if ($estimateTotal != 0 && ! isset($schemaMap['amount_final'])) {
+            $extended = true;
+            $schema[] = 'OFFLINE ADDITION';
+            $schemaMap['amount_offline'] = count($schema) - 1;
+            $schema[] = 'FINAL ADJUSTED AMOUNT';
+            $schemaMap['amount_final'] = count($schema) - 1;
+            $basis['extended_columns'] = true;
+        }
 
         $stats = ['rows' => 0, 'added_rows' => 0, 'workbook_total' => 0.0];
-        $rows = function () use ($batches, $sources, $published, $schema, $schemaNorm, $schemaMap, $amountIdx, $attached, $loose, &$stats) {
+        $rows = function () use ($batches, $sources, $published, $schema, $schemaNorm, $schemaMap, $amountIdx, $attached, $loose, $extended, &$stats) {
             foreach ($batches as $b) {
                 $claims = $published()->where('batch_id', $b->id)->where('is_estimate', false)->orderBy('source_row')->orderBy('id')->get();
                 if ($sources[$b->id]) {
@@ -109,8 +120,12 @@ class AdjustedWorkbook
                             // Prepared layout: insurer amount, offline addition and final amount each stay in their own column.
                             $out[$amountIdx] = round((float) $c->amount_original, 4);
                             if (isset($schemaMap['amount_offline'])) {
-                                $out[$schemaMap['amount_offline']] = round((float) $c->amount_offline, 4);
+                                $out[$schemaMap['amount_offline']] = round((float) $c->amount_offline + ($attached[$c->id] ?? 0), 4);
                             }
+                            $out[$schemaMap['amount_final']] = $amount;
+                        } elseif ($extended) {
+                            $out[$amountIdx] = round((float) $c->amount, 4);
+                            $out[$schemaMap['amount_offline']] = round($attached[$c->id] ?? 0, 4);
                             $out[$schemaMap['amount_final']] = $amount;
                         } else {
                             $out[$amountIdx] = $amount;
@@ -124,7 +139,7 @@ class AdjustedWorkbook
                         $amount = round((float) $c->amount + ($attached[$c->id] ?? 0), 4);
                         $stats['rows']++;
                         $stats['workbook_total'] += $amount;
-                        yield self::fromClaim($c, $schema, $schemaMap, $amount);
+                        yield self::fromClaim($c, $schema, $schemaMap, $amount, $extended ? round($attached[$c->id] ?? 0, 4) : null);
                     }
                 }
             }
@@ -132,7 +147,7 @@ class AdjustedWorkbook
                 $stats['rows']++;
                 $stats['added_rows']++;
                 $stats['workbook_total'] += (float) $e->amount;
-                yield self::fromClaim($e, $schema, $schemaMap, round((float) $e->amount, 2));
+                yield self::fromClaim($e, $schema, $schemaMap, round((float) $e->amount, 2), $extended ? round((float) $e->amount, 4) : null, $extended);
             }
         };
 
@@ -158,13 +173,15 @@ class AdjustedWorkbook
         return $export;
     }
 
-    protected static function fromClaim(Claim $c, array $schema, array $map, float $amount): array
+    protected static function fromClaim(Claim $c, array $schema, array $map, float $amount, ?float $offline = null, bool $estimateRow = false): array
     {
         $out = array_fill(0, count($schema), null);
         foreach ($map as $field => $idx) {
             if (! isset($out[$idx]) && array_key_exists($idx, $out)) {
                 $v = match (true) {
                     $field === 'amount_final' => $amount,
+                    $field === 'amount_offline' && $offline !== null => $offline,
+                    $field === 'amount' && $offline !== null => $estimateRow ? 0.0 : round($amount - $offline, 4),
                     $field === 'amount' && isset($map['amount_final']) && $c->amount_original !== null => (float) $c->amount_original,
                     $field === 'amount' => $amount,
                     default => $c->getAttribute($field),

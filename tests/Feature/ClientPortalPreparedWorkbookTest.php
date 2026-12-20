@@ -133,13 +133,13 @@ class ClientPortalPreparedWorkbookTest extends TestCase
         $ov = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/overview')->assertOk();
         $this->assertEqualsWithDelta(291.30, $ov->json('kpis.total'), 0.001); // final, offline not added twice
         $this->assertSame(4, $ov->json('kpis.lines'));
-        foreach (['overview', 'summary', 'people', 'families', 'zero'] as $ep) {
+        foreach (['overview', 'summary', 'people', 'families'] as $ep) {
             $body = $this->actingAs($u->fresh(), 'client')->postJson('/client/api/'.$ep)->getContent();
             $this->assertStringNotContainsStringIgnoringCase('amount_original', $body, $ep);
             $this->assertStringNotContainsStringIgnoringCase('amount_offline', $body, $ep);
             $this->assertStringNotContainsStringIgnoringCase('offline', $body, $ep);
         }
-        foreach (['/client/dashboard', '/client/analysis', '/client/zero-value'] as $page) {
+        foreach (['/client/dashboard', '/client/analysis'] as $page) {
             $this->assertStringNotContainsStringIgnoringCase('offline', $this->actingAs($u->fresh(), 'client')->get($page)->assertOk()->getContent(), $page);
         }
     }

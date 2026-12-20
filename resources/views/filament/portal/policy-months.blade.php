@@ -38,6 +38,19 @@
         </table></div>
     </x-filament::section>
 
+    <x-filament::section>
+        <x-slot name="heading">Annual limits &amp; exception pool</x-slot>
+        <x-slot name="description">Internal reporting only. The exception pool is separate from Offline: nothing is attributed to it automatically and no balance is stated until verified approvals are recorded.</x-slot>
+        <table><tbody>
+            <tr><th>Exception pool</th><td class="r mono">{{ $pool['pool'] !== null ? 'EGP '.$money($pool['pool']) : 'Not configured (edit the policy)' }}</td></tr>
+            <tr><th>Members whose actual consumption exceeds their annual plan limit</th><td class="r mono">{{ number_format($pool['over_limit_people']) }}@if ($pool['over_limit_by_plan']) <span class="mut">({{ collect($pool['over_limit_by_plan'])->map(fn ($n, $c) => $c.': '.$n)->implode(', ') }})</span>@endif</td></tr>
+            <tr><th>Consumption above the limits (actual, preserved as recorded)</th><td class="r mono">EGP {{ $money($pool['over_limit_excess']) }}</td></tr>
+            <tr><th>Attributed to the exception pool</th><td class="r mono">Not attributed — no verified approvals recorded</td></tr>
+            <tr><th>Offline estimates pushing anyone over a limit</th><td class="r mono {{ $pool['estimates_over_limit'] ? 'bad' : 'good' }}">{{ number_format($pool['estimates_over_limit']) }}</td></tr>
+        </tbody></table>
+        @if ($pool['notes'])<p class="mut">{{ $pool['notes'] }}</p>@endif
+    </x-filament::section>
+
     @if ($prepared)
     <x-filament::section>
         <x-slot name="heading">Reconciliation — adjusted workbook v{{ $prepared->version }} (Month {{ implode(', ', $prepared->months) }})</x-slot>

@@ -1,4 +1,4 @@
-{{-- Client business filters (V3): insurance months / dates, class, plan, medical service, provider; diagnosis under Advanced. --}}
+{{-- Client business filters (V4): insurance months / dates, canonical plan and region, medical service, provider; diagnosis under Advanced. --}}
 @php $fa = $client->fields(); $ok = fn ($f) => $fa->allows('consumption', $f, 'filterable'); @endphp
 <section class="pt-filters" data-filters aria-label="{{ __('portal.an.filters') }}">
     <div class="pt-filters__grid">
@@ -8,7 +8,7 @@
                 <div class="pt-months__list" data-months-list role="group" aria-label="{{ __('portal.months') }}"></div></details></div>
         <label class="pt-field"><span>{{ __('portal.from') }}</span><input type="date" data-f="from"></label>
         <label class="pt-field"><span>{{ __('portal.to') }}</span><input type="date" data-f="to"></label>
-        @foreach (['class', 'plan', 'sub_category'] as $k)
+        @foreach (['plan', 'region', 'sub_category'] as $k)
             @if ($ok($k))<label class="pt-field" data-opt-field="{{ $k }}" hidden><span>{{ __('portal.f.'.$k) }}</span><select data-f="{{ $k }}"><option value="">{{ __('portal.any') }}</option></select></label>@endif
         @endforeach
         @if ($ok('provider'))

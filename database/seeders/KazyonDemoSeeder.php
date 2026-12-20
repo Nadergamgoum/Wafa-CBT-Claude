@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Portal\AdminExport;
 use App\Models\Portal\AuditLog;
 use App\Models\Portal\Claim;
 use App\Models\Portal\Client;
@@ -9,7 +10,12 @@ use App\Models\Portal\ImportBatch;
 use App\Models\Portal\Member;
 use App\Models\Portal\OfflineAdjustment;
 use App\Models\Portal\Period;
+use App\Portal\Catalog;
+use App\Portal\FamilyLinker;
+use App\Portal\InsuranceMonths;
+use App\Portal\Offline\OfflineAdjustments;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -65,7 +71,7 @@ class KazyonDemoSeeder extends Seeder
             Claim::query()->forClient($client->id)->delete();
             Member::query()->forClient($client->id)->delete();
             OfflineAdjustment::query()->forClient($client->id)->delete();
-            \App\Models\Portal\AdminExport::query()->forClient($client->id)->delete();
+            AdminExport::query()->forClient($client->id)->delete();
             ImportBatch::query()->whereIn('id', $old)->delete();
             Period::query()->forClient($client->id)->delete();
             $period = Period::query()->create(['client_id' => $client->id, 'name' => 'Medical policy 2026–2027 (demo)',
@@ -76,12 +82,12 @@ class KazyonDemoSeeder extends Seeder
             $claims = $this->claims($people);
 
             $now = now();
-            $received = \Illuminate\Support\Carbon::parse('2026-12-19 09:00', config('portal.timezone'))->utc();
-            $publishedAt = \Illuminate\Support\Carbon::parse('2026-12-19 12:00', config('portal.timezone'))->utc();
+            $received = Carbon::parse('2026-12-19 09:00', config('portal.timezone'))->utc();
+            $publishedAt = Carbon::parse('2026-12-19 12:00', config('portal.timezone'))->utc();
             // One published "Add month" import per insurance month, as the monthly operational flow produces.
             $cbs = [];
             foreach (array_slice($months, 0, 4) as $m) {
-                $at = \Illuminate\Support\Carbon::parse($m['end'], config('portal.timezone'))->addDays(12)->setTime(12, 0)->utc();
+                $at = Carbon::parse($m['end'], config('portal.timezone'))->addDays(12)->setTime(12, 0)->utc();
                 $cbs[$m['index']] = ImportBatch::query()->create(['client_id' => $client->id, 'period_id' => $period->id, 'type' => 'consumption',
                     'status' => 'published', 'original_name' => 'Synthetic demo consumption — Month '.$m['index'].' (generated)', 'file_format' => 'generated',
                     'is_demo' => true, 'published_at' => $at, 'source_uploaded_at' => $at->copy()->subHours(3), 'import_mode' => 'incremental',
@@ -98,7 +104,7 @@ class KazyonDemoSeeder extends Seeder
             $perBatch = [];
             foreach ($claims as $i => $c) {
                 $total += $c['amount'];
-                $mi = \App\Portal\InsuranceMonths::indexFor($months, $c['claim_date']);
+                $mi = InsuranceMonths::indexFor($months, $c['claim_date']);
                 $perBatch[$mi][] = $c;
                 $c += ['client_id' => $client->id, 'batch_id' => $cbs[$mi]->id, 'period_id' => $period->id, 'published' => true, 'month_index' => $mi,
                     'source_row' => count($perBatch[$mi]) + 1, 'created_at' => $now, 'updated_at' => $now];
@@ -143,7 +149,10 @@ class KazyonDemoSeeder extends Seeder
                 'deleted_during_year' => count($people) - count($active), 'synthetic' => true]]);
         });
 
-        \App\Portal\FamilyLinker::rebuild($client->id);
+        FamilyLinker::rebuild($client->id);
+        // Synthetic catalog (illustrative limits and regions) so the plan / region / Offline features can be demonstrated.
+        $client->forceFill(['catalog' => config('portal.catalog_presets.demo')])->save();
+        Catalog::refresh($client->id, 'demo-seed');
 
         // A draft Offline request, to demonstrate the builder. No calculation rule is approved, so it stays
         // "Draft — awaiting calculation-rule configuration" and nothing is shown to the client.
@@ -151,7 +160,7 @@ class KazyonDemoSeeder extends Seeder
         $adj = OfflineAdjustment::query()->create(['client_id' => $client->id, 'period_id' => $period->id, 'name' => 'Month 4 — not-yet-received in-patient claims (demo request)',
             'months' => [4], 'criteria' => ['sub_category' => ['In-Hospital']], 'method' => 'percentage', 'value' => 5, 'status' => 'draft',
             'notes' => 'Synthetic demo request.']);
-        \App\Portal\Offline\OfflineAdjustments::preview($adj);
+        OfflineAdjustments::preview($adj);
 
         AuditLog::record('demo.seeded', $client->id, ['seed' => self::SEED]);
     }

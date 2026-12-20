@@ -5,9 +5,11 @@ namespace App\Filament\Resources\Portal\Periods;
 use App\Filament\Concerns\PortalAdminOnly;
 use App\Models\Portal\Period;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -44,6 +46,9 @@ class PeriodResource extends Resource
             DatePicker::make('ends_on')->label('Policy end (expiry)')->required()->afterOrEqual('starts_on')
                 ->disabled(fn (?Period $record) => $record?->hasData())
                 ->helperText('The policy term. Consumption coverage ("Data through") is entered on each data import, not here. Policies of a client may not overlap.'),
+            TextInput::make('exception_pool')->label('Exception pool (EGP)')->numeric()->minValue(0)->maxValue(1000000000)
+                ->helperText('Contractual pool for company-approved exceptions above the annual individual limits. Reporting only: separate from Offline, nothing is attributed automatically.'),
+            Textarea::make('exception_pool_notes')->label('Exception pool notes')->rows(2)->maxLength(1000),
         ]);
     }
 
@@ -57,7 +62,7 @@ class PeriodResource extends Resource
             TextColumn::make('ends_on')->label('Policy expiry')->date('d M Y'),
         ])->filters([SelectFilter::make('client_id')->label('Client')->relationship('client', 'name')])
             ->defaultSort('starts_on', 'desc')->recordActions([
-                \Filament\Actions\Action::make('months')->label('Months & workbook')->icon('heroicon-o-calendar')->color('primary')
+                Action::make('months')->label('Months & workbook')->icon('heroicon-o-calendar')->color('primary')
                     ->url(fn (Period $r) => self::getUrl('months', ['record' => $r])),
                 EditAction::make(),
             ]);

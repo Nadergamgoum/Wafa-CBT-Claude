@@ -17,7 +17,7 @@ class People
 {
     /** Claim-record columns: output key => [field-access key, column]. */
     public const RECORD = ['date' => ['claim_date', 'claim_date'], 'service' => ['sub_category', 'sub_category'], 'provider' => ['provider', 'provider'],
-        'diagnosis' => ['diagnosis', 'diagnosis'], 'plan' => ['plan', 'plan']];
+        'diagnosis' => ['diagnosis', 'diagnosis'], 'plan' => ['plan', 'plan_label']];
 
     public function __construct(protected ClaimFilters $filters) {}
 
@@ -63,7 +63,7 @@ class People
     }
 
     /** Partial-match search on the searchable identity fields; one row per person, highest consumption first. */
-    public function search(string $term, string $scope = 'all'): array
+    public function search(string $term): array
     {
         $term = trim(mb_substr($term, 0, 80));
         if (mb_strlen($term) < 2) {
@@ -83,9 +83,6 @@ class People
             })
             ->selectRaw('member_no, staff_no, MAX(member_name) as name, MAX(relation) as relation, SUM(amount) as total, '.ClaimAnalytics::PAID.' as paid, '.ClaimAnalytics::ZERO.' as zero')
             ->groupBy('member_no', 'staff_no')->orderByDesc('total')->limit(12);
-        if ($scope === 'zero') {
-            $q->havingRaw(ClaimAnalytics::ZERO.' > 0');
-        }
 
         return $q->get()->map(fn ($r) => array_filter([
             'ref' => $this->ref($r->member_no, $r->staff_no),
@@ -102,7 +99,7 @@ class People
     {
         $any = $this->rows($p, Claim::query()->forClient($this->filters->user->client_id)->published());
         $id = (clone $any)->toBase()->selectRaw('MAX(member_name) as name, MAX(staff_no) as staff_no, MAX(member_no) as member_no, MAX(relation) as relation,
-            MAX(plan) as plan, MAX(class) as class, MAX(family_key) as family_key')->first();
+            MAX(plan_label) as plan, MAX(region) as region, MAX(family_key) as family_key')->first();
         if (! $id || ($id->name === null && $id->staff_no === null && $id->member_no === null)) {
             return null;
         }
@@ -114,7 +111,7 @@ class People
             'member_no' => $this->fa('member_no', 'detail') ? $id->member_no : null,
             'relation' => $this->fa('relation', 'detail') ? $id->relation : null,
             'plan' => $this->fa('plan', 'detail') ? $id->plan : null,
-            'class' => $this->fa('class', 'detail') ? $id->class : null,
+            'region' => $this->fa('region', 'detail') ? $id->region : null,
         ], fn ($v) => $v !== null);
         $charts = [];
         foreach (['sub_category' => 8, 'provider' => 6, 'diagnosis' => 8] as $col => $limit) {
@@ -126,18 +123,18 @@ class People
         }
 
         return ['profile' => $profile, 'kpis' => $a->totals($q), 'monthly' => $a->monthly($q), 'charts' => $charts, 'family' => $family,
-            'linked' => (bool) $id->family_key, 'has_estimates' => (clone $q)->where('is_estimate', true)->exists()];
+            'linked' => (bool) $id->family_key];
     }
 
-    /** The person's actual insurer lines (paid or zero-value), paginated, with detail-enabled columns only. */
-    public function claims(array $p, string $kind, int $page, string $sort): array
+    /** The person's paid records, paginated, with detail-enabled columns only (zero-value lines are never listed to clients). */
+    public function claims(array $p, int $page, string $sort): array
     {
         $cols = array_filter(self::RECORD, fn ($d) => $this->fa($d[0], 'detail'));
         $cols['date'] = self::RECORD['date'];
         [$col, $dir] = match ($sort) {
             'date_asc' => ['claim_date', 'asc'], 'amount_desc' => ['amount', 'desc'], 'amount_asc' => ['amount', 'asc'], default => ['claim_date', 'desc'],
         };
-        $q = $this->rows($p)->where('is_estimate', false)->when($kind === 'zero', fn ($w) => $w->where('amount', 0), fn ($w) => $w->where('amount', '<>', 0));
+        $q = $this->rows($p)->where('is_estimate', false)->where('amount', '<>', 0);
         $pg = $q->select(array_values(array_unique(array_merge(['id', 'amount'], array_column($cols, 1)))))
             ->orderBy($col, $dir)->orderBy('id', $dir)->paginate(15, ['*'], 'page', max(1, min($page, 10000)));
 

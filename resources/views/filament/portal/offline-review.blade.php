@@ -43,10 +43,39 @@
             </tbody></table>
         </div>
     </div>
+    @php $e = $p['eligibility'] ?? null; $rep = $c['report'] ?? []; $reasons = ['eligible' => 'Eligible', 'no_deletion_date' => 'No deletion date (in service)', 'deleted_later' => 'Deleted after the last selected month', 'inconsistent_dates' => 'Inconsistent deletion dates (excluded)', 'unknown_plan' => 'Plan unmapped / ambiguous (excluded)', 'no_service' => 'No consumption in the target services', 'at_limit' => 'At or above the annual limit']; @endphp
+    @if ($e)
+    <div class="bx"><div class="h">Eligibility (internal — never shown to clients)</div>
+        <div class="mut" style="margin-bottom:.4rem">{{ $e['rule'] }}. Services mapped: {{ $e['sub_categories'] ? implode(', ', $e['sub_categories']) : 'none — approve service mappings first' }}</div>
+        <table><tbody>
+            <tr><td>People in the filtered months</td><td class="r mono">{{ number_format($e['counts']['people'] ?? 0) }}</td></tr>
+            @foreach ($reasons as $k => $label)<tr><td>{{ $label }}</td><td class="r mono">{{ number_format($e['counts'][$k] ?? 0) }}</td></tr>@endforeach
+        </tbody></table>
+        @if (! empty($rep['people']) || ! empty($e['people']))
+        <details style="margin-top:.5rem"><summary class="b">Who qualifies (up to 500)</summary>
+            <table><thead><tr><th>Member</th><th>Deletion date</th><th>Plan</th><th class="r">Limit</th><th class="r">Policy actual + estimates</th><th class="r">Headroom</th><th class="r">Allocated</th><th>Status</th></tr></thead><tbody>
+            @foreach (array_slice($rep['people'] ?? $e['people'], 0, 500) as $x)
+                <tr><td class="mono">{{ $x['key'] }} {{ $x['name'] }}</td><td class="mono">{{ $x['deletion_date'] }}</td><td>{{ $x['plan'] ?? '—' }}</td>
+                    <td class="r mono">{{ $x['limit'] !== null ? $money($x['limit']) : '—' }}</td><td class="r mono">{{ $money($x['actual_policy'] + $x['estimates_policy']) }}</td>
+                    <td class="r mono">{{ $money($x['headroom']) }}</td><td class="r mono">{{ isset($x['allocated']) ? $money($x['allocated']) : '—' }}</td><td>{{ $reasons[$x['reason'] ?? 'eligible'] ?? $x['reason'] }}</td></tr>
+            @endforeach
+            </tbody></table></details>
+        @endif
+    </div>
+    @endif
+    @if (! empty($rep['months']))
+    <div class="bx {{ ! empty($c['blocked']) ? 'warn' : '' }}"><div class="h">Monthly reconciliation</div>
+        <table><thead><tr><th>Month</th><th class="r">Actual (all lines)</th><th class="r">Target</th><th class="r">Allocated</th><th class="r">Unallocated</th><th class="r">People</th></tr></thead><tbody>
+        @foreach ($rep['months'] as $m)<tr><td>Month {{ $m['month'] }}</td><td class="r mono">{{ $money($m['actual']) }}</td><td class="r mono">{{ $money($m['target']) }}</td><td class="r mono">{{ $money($m['allocated']) }}</td><td class="r mono">{{ $money($m['unallocated']) }}</td><td class="r mono">{{ number_format($m['people']) }}</td></tr>@endforeach
+        <tr><td class="b">Total</td><td></td><td class="r mono b">{{ $money($rep['requested'] ?? 0) }}</td><td class="r mono b">{{ $money($rep['allocated'] ?? 0) }}</td><td class="r mono b">{{ $money($rep['unallocated'] ?? 0) }}</td><td class="r mono">{{ number_format($rep['capped_people'] ?? 0) }} capped</td></tr>
+        </tbody></table>
+        @if (! empty($c['blocked']))<div class="b" style="margin-top:.4rem">Publication blocked: EGP {{ $money($c['unallocated']) }} cannot be allocated within the annual individual limits of the eligible members.</div>@endif
+    </div>
+    @endif
     @if ($c)
     <div class="bx"><div class="h">Calculation ({{ $c['strategy_label'] ?? '' }})</div>
         <table><tbody>
-            <tr><td>Estimate rows (member + sub-category)</td><td class="r mono">{{ number_format($c['rows'] ?? 0) }}</td></tr>
+            <tr><td>Estimate rows (one per source line)</td><td class="r mono">{{ number_format($c['rows'] ?? 0) }}</td></tr>
             <tr><td>Members</td><td class="r mono">{{ number_format($c['members'] ?? 0) }}</td></tr>
             <tr><td class="b">Total estimate</td><td class="r mono b">{{ $money($c['total'] ?? 0) }}</td></tr>
             @foreach (array_slice($c['by_sub_category'] ?? [], 0, 12, true) as $k => $v)<tr><td>{{ $k }}</td><td class="r mono">{{ $money($v) }}</td></tr>@endforeach

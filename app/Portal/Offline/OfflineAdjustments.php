@@ -7,6 +7,7 @@ use App\Models\Portal\Claim;
 use App\Models\Portal\ImportBatch;
 use App\Models\Portal\OfflineAdjustment;
 use App\Models\Portal\Period;
+use App\Portal\Catalog;
 use App\Portal\FamilyLinker;
 use App\Portal\InsuranceMonths;
 use Illuminate\Database\Eloquent\Builder;
@@ -70,6 +71,18 @@ class OfflineAdjustments
         $q = self::baseQuery($adj);
         $row = (clone $q)->toBase()->selectRaw('COUNT(*) as n, COALESCE(SUM(amount),0) as total, COUNT(DISTINCT COALESCE(member_no, staff_no, \'\')) as members')->first();
         $base = round((float) $row->total, 2);
+        $strategy = self::strategy($adj->strategy);
+        $eligibility = null;
+        if ($strategy && method_exists($strategy, 'guard')) {
+            $strategy::guard($adj);
+        }
+        // A rule may define its own percentage base (V4: all actual consumption of the selected months).
+        $pctBase = $strategy && method_exists($strategy, 'percentageBase') ? $strategy->percentageBase($adj) : $base;
+        if ($strategy && method_exists($strategy, 'eligibility')) {
+            $e = $strategy->eligibility($adj, $q);
+            $eligibility = ['rule' => $e['rule'], 'counts' => $e['counts'], 'service_groups' => $e['service_groups'], 'sub_categories' => $e['sub_categories'],
+                'people' => array_values(array_slice($e['people'], 0, 500))];
+        }
         $bySub = (clone $q)->toBase()->selectRaw("COALESCE(sub_category, '(none)') as label, COUNT(*) as n, SUM(amount) as total")
             ->groupByRaw("COALESCE(sub_category, '(none)')")->orderByDesc('total')->limit(30)->get()
             ->map(fn ($r) => ['label' => $r->label, 'lines' => (int) $r->n, 'total' => round((float) $r->total, 2)])->all();
@@ -80,13 +93,14 @@ class OfflineAdjustments
         $span = InsuranceMonths::span($policy->months(), $adj->monthList());
         $preview = [
             'lines' => (int) $row->n, 'members' => (int) $row->members, 'base_amount' => $base,
-            'intended_impact' => $base > 0 || $adj->method === 'fixed' ? self::intendedImpact($adj, $base) : 0.0,
-            'after_amount' => round($base + self::intendedImpact($adj, $base), 2),
+            'percentage_base' => round($pctBase, 2),
+            'intended_impact' => $pctBase > 0 || $adj->method === 'fixed' ? self::intendedImpact($adj, $pctBase) : 0.0,
+            'after_amount' => round($base + self::intendedImpact($adj, $pctBase), 2),
+            'eligibility' => $eligibility,
             'other_published_estimates' => round((float) $existing, 2),
             'by_sub_category' => $bySub, 'by_month' => $byMonth, 'span' => $span,
             'base_fingerprint' => self::fingerprint($q), 'at' => now()->toIso8601String(),
         ];
-        $strategy = self::strategy($adj->strategy);
         $adj->update(['preview' => $preview, 'calculation' => null, 'approved_by' => null, 'approved_at' => null,
             'status' => $strategy ? 'draft' : 'awaiting_rule']);
         AuditLog::record('offline.previewed', $adj->client_id, ['adjustment' => $adj->id, 'lines' => $preview['lines'], 'strategy' => $adj->strategy]);
@@ -112,7 +126,9 @@ class OfflineAdjustments
         $preview = self::preview($adj);
         $rows = self::allocation($adj, $strategy, $preview['intended_impact']);
         $sum = round(array_sum(array_column($rows, 'amount')), 2);
-        if (abs($sum - $preview['intended_impact']) > 0.05) {
+        $report = method_exists($strategy, 'report') ? $strategy->report() : [];
+        $unallocated = round((float) ($report['unallocated'] ?? 0), 2);
+        if (abs($sum + $unallocated - $preview['intended_impact']) > 0.05) {
             throw new RuntimeException('The calculation rule allocated '.number_format($sum, 2).' instead of '.number_format($preview['intended_impact'], 2).'. Not saved.');
         }
         $bySub = [];
@@ -123,7 +139,8 @@ class OfflineAdjustments
         arsort($bySub);
         $calc = ['strategy' => $adj->strategy, 'strategy_label' => $strategy->label(), 'rows' => count($rows), 'total' => $sum,
             'members' => count(array_unique(array_map(fn ($r) => ($r['member_no'] ?? '').'|'.($r['staff_no'] ?? ''), $rows))),
-            'by_sub_category' => $bySub, 'base_fingerprint' => $preview['base_fingerprint'], 'at' => now()->toIso8601String()];
+            'by_sub_category' => $bySub, 'base_fingerprint' => $preview['base_fingerprint'], 'at' => now()->toIso8601String(),
+            'unallocated' => $unallocated, 'blocked' => $unallocated > 0, 'report' => $report];
         $adj->update(['calculation' => $calc, 'status' => 'calculated']);
         AuditLog::record('offline.calculated', $adj->client_id, ['adjustment' => $adj->id, 'rows' => $calc['rows'], 'strategy' => $adj->strategy]);
 
@@ -156,6 +173,9 @@ class OfflineAdjustments
         if ($adj->status !== 'calculated' || ! $adj->calculation) {
             throw new RuntimeException('Only a calculated adjustment can be approved.');
         }
+        if (! empty($adj->calculation['blocked'])) {
+            throw new RuntimeException('EGP '.number_format((float) $adj->calculation['unallocated'], 2).' could not be allocated within the annual individual limits. Change the amount, months or services and recalculate.');
+        }
         $adj->update(['status' => 'approved', 'approved_by' => $adminId, 'approved_at' => now()]);
         AuditLog::record('offline.approved', $adj->client_id, ['adjustment' => $adj->id, 'strategy' => $adj->strategy]);
     }
@@ -172,8 +192,20 @@ class OfflineAdjustments
             throw new RuntimeException('The actual consumption of these months changed since the calculation. Recalculate and approve again.');
         }
         $impact = (float) ($adj->preview['intended_impact'] ?? 0);
+        $replaces = (int) ($adj->criteria['replaces'] ?? 0);
+        $old = $replaces ? OfflineAdjustment::query()->forClient($adj->client_id)->whereKey($replaces)->where('status', 'published')->first() : null;
         $rows = self::allocation($adj, $strategy, $impact);
-        DB::transaction(function () use ($adj, $rows, $adminId) {
+        if (abs(round(array_sum(array_column($rows, 'amount')), 2) - $impact) > 0.05) {
+            throw new RuntimeException('The allocation no longer adds up to the approved amount. Recalculate and approve again.');
+        }
+        DB::transaction(function () use ($adj, $rows, $adminId, $old) {
+            if ($old) {
+                // Replacement: the previous adjustment is withdrawn from the portal in the same transaction (kept for history).
+                Claim::query()->where('offline_adjustment_id', $old->id)->update(['published' => false]);
+                ImportBatch::query()->whereKey($old->batch_id)->update(['status' => 'rolled_back', 'rolled_back_at' => now()]);
+                $old->update(['status' => 'unpublished']);
+                AuditLog::record('offline.replaced', $adj->client_id, ['adjustment' => $old->id, 'by' => $adj->id]);
+            }
             $batch = ImportBatch::create(['client_id' => $adj->client_id, 'period_id' => $adj->period_id, 'type' => 'offline', 'import_mode' => 'incremental',
                 'status' => 'published', 'original_name' => null, 'months' => $adj->monthList(), 'created_by' => $adminId, 'published_by' => $adminId,
                 'published_at' => now(), 'stats' => ['adjustment' => $adj->id, 'rows' => count($rows), 'amount' => round(array_sum(array_column($rows, 'amount')), 2)]]);
@@ -188,6 +220,7 @@ class OfflineAdjustments
             $adj->update(['status' => 'published', 'batch_id' => $batch->id, 'published_by' => $adminId, 'published_at' => now()]);
         });
         FamilyLinker::rebuild($adj->client_id);
+        Catalog::refresh($adj->client_id, 'offline');
         AuditLog::record('offline.published', $adj->client_id, ['adjustment' => $adj->id, 'rows' => count($rows), 'strategy' => $adj->strategy]);
     }
 

@@ -61,10 +61,10 @@ class ClientPortalTest extends TestCase
 
     public function test_guests_are_redirected_to_portal_login_and_api_is_protected(): void
     {
-        foreach (['/client/dashboard', '/client/analysis', '/client/zero-value', '/client/active-members'] as $url) {
+        foreach (['/client/dashboard', '/client/analysis', '/client/active-members'] as $url) {
             $this->get($url)->assertRedirect('/client/login');
         }
-        foreach (['summary', 'overview', 'people', 'person', 'person/claims', 'zero', 'lookup', 'families', 'family'] as $api) {
+        foreach (['summary', 'overview', 'people', 'person', 'person/claims', 'lookup', 'families', 'family'] as $api) {
             $this->postJson('/client/api/'.$api)->assertUnauthorized();
         }
         $this->getJson('/client/api/options')->assertUnauthorized();
@@ -197,7 +197,7 @@ class ClientPortalTest extends TestCase
         }
         $this->actingAs($u, 'client')->getJson('/client/api/person/claims')->assertStatus(405);
         $this->actingAs($u, 'client')->get('/client/consumptions')->assertRedirect('/client/analysis');
-        foreach (['/client/analysis', '/client/dashboard', '/client/zero-value'] as $url) {
+        foreach (['/client/analysis', '/client/dashboard'] as $url) {
             $this->actingAs($u, 'client')->get($url)->assertOk()->assertDontSee('Export to Excel')->assertDontSee('cannot be exported');
         }
     }

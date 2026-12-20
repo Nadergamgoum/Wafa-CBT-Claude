@@ -13,9 +13,9 @@ class Period extends Model
 
     protected $table = 'portal_periods';
 
-    protected $fillable = ['client_id', 'name', 'policy_number', 'starts_on', 'ends_on'];
+    protected $fillable = ['client_id', 'name', 'policy_number', 'starts_on', 'ends_on', 'exception_pool', 'exception_pool_notes'];
 
-    protected $casts = ['starts_on' => 'date', 'ends_on' => 'date'];
+    protected $casts = ['starts_on' => 'date', 'ends_on' => 'date', 'exception_pool' => 'decimal:2'];
 
     protected static function booted(): void
     {

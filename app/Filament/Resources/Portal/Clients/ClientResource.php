@@ -5,8 +5,11 @@ namespace App\Filament\Resources\Portal\Clients;
 use App\Filament\Concerns\PortalAdminOnly;
 use App\Models\Portal\Client;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -61,6 +64,27 @@ class ClientResource extends Resource
                     ->helperText('Diagnosis, ICD and medical-category groups with fewer distinct members are hidden from users without identity access.'),
                 Textarea::make('notes')->rows(3)->maxLength(2000)->columnSpanFull(),
             ]),
+            Section::make('Catalog — plans, regions, Offline service groups')->collapsible()->collapsed()->columns(1)
+                ->description('Canonical values shown to the client. Raw values from the insurer files are mapped to these under Client portal → Value mappings. Annual limits are INDIVIDUAL, per policy year, and govern future Offline allocations only. Saving rebuilds the derived plan / region fields (amounts never change).')
+                ->schema([
+                    Repeater::make('catalog.plans')->label('Plans')->columns(3)->defaultItems(0)->reorderable()
+                        ->schema([
+                            TextInput::make('code')->required()->maxLength(10)->helperText('e.g. A+ (never merged with A)'),
+                            TextInput::make('label')->required()->maxLength(40)->helperText('Shown to the client, e.g. Plan A+'),
+                            TextInput::make('limit')->label('Annual individual limit (EGP)')->numeric()->minValue(0),
+                        ]),
+                    Repeater::make('catalog.regions')->label('Regions')->columns(2)->defaultItems(0)->reorderable()
+                        ->schema([
+                            TextInput::make('name')->required()->maxLength(40),
+                            TagsInput::make('aliases')->label('Approved aliases')->helperText('Exact alternative spellings only. Never guess.'),
+                        ]),
+                    Repeater::make('catalog.service_groups')->label('Offline target service groups')->columns(2)->defaultItems(0)->reorderable()
+                        ->schema([
+                            TextInput::make('name')->required()->maxLength(60),
+                            TagsInput::make('aliases')->label('Sub-categories mapped automatically (exact names)'),
+                        ]),
+                    Toggle::make('catalog.region_via_family')->label('Lines without their own Active-Members match take their verified family\'s region (only when it is unique)'),
+                ]),
         ]);
     }
 
@@ -77,7 +101,7 @@ class ClientResource extends Resource
             TextColumn::make('family_link')->label('Families')->formatStateUsing(fn ($state) => $state === 'none' ? 'Off' : 'On'),
         ])->defaultSort('name')->recordActions([
             EditAction::make(),
-            \Filament\Actions\Action::make('dataSettings')->label('Visibility & families')->icon('heroicon-o-eye-slash')
+            Action::make('dataSettings')->label('Visibility & families')->icon('heroicon-o-eye-slash')
                 ->url(fn (Client $r) => self::getUrl('data', ['record' => $r])),
         ]);
     }

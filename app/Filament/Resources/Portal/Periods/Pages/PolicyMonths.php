@@ -7,7 +7,9 @@ use App\Filament\Resources\Portal\OfflineAdjustments\OfflineAdjustmentResource;
 use App\Filament\Resources\Portal\Periods\PeriodResource;
 use App\Models\Portal\AdminExport;
 use App\Models\Portal\AuditLog;
+use App\Models\Portal\ImportBatch;
 use App\Portal\AdjustedWorkbook;
+use App\Portal\ExceptionPool;
 use App\Portal\Import\Importer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -44,9 +46,10 @@ class PolicyMonths extends Page
     protected function getViewData(): array
     {
         $p = $this->record;
+        $pool = ExceptionPool::report($p);
         $state = Importer::publishedMonths($p->client_id, $p->id);
         $today = now(config('portal.timezone'))->toDateString();
-        $staged = \App\Models\Portal\ImportBatch::query()->where('period_id', $p->id)->where('type', 'consumption')->where('status', 'staged')->get();
+        $staged = ImportBatch::query()->where('period_id', $p->id)->where('type', 'consumption')->where('status', 'staged')->get();
         $months = collect($p->months())->map(function ($m) use ($state, $today, $p, $staged) {
             $s = $state[$m['index']] ?? null;
             $published = $s && $s['actual_lines'] > 0;
@@ -62,7 +65,7 @@ class PolicyMonths extends Page
 
         return [
             'policy' => $p,
-            'months' => $months,
+            'months' => $months, 'pool' => $pool,
             'exports' => AdminExport::query()->forClient($p->client_id)->where('period_id', $p->id)->latest('id')->limit(10)->get(),
             'prepared' => $this->preparedId ? AdminExport::query()->find($this->preparedId) : null,
         ];

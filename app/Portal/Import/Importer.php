@@ -8,6 +8,7 @@ use App\Models\Portal\ImportBatch;
 use App\Models\Portal\Member;
 use App\Models\Portal\OfflineAdjustment;
 use App\Models\Portal\Period;
+use App\Portal\Catalog;
 use App\Portal\FamilyLinker;
 use App\Portal\InsuranceMonths;
 use App\Portal\Spreadsheet\Reader;
@@ -270,8 +271,11 @@ class Importer
         });
 
         $batch->refresh();
+        Catalog::fillDefaults($batch->client_id);
         if ($batch->status === 'staged') {
-            $batch->update(['stats' => array_merge($batch->stats ?? [], ['date_checks' => self::dateChecks($batch)])]);
+            // V4 validation summary: rows mapped / unmapped to canonical plans, regions and service groups (before acceptance).
+            $batch->update(['stats' => array_merge($batch->stats ?? [], ['date_checks' => self::dateChecks($batch),
+                'catalog' => Catalog::for($batch->client_id)->stagedSummary($batch->id, $batch->type)])]);
         }
         AuditLog::record('import.staged', $batch->client_id, ['batch' => $batch->id, 'type' => $batch->type, 'rows' => $batch->stats['rows_valid'] ?? 0]);
 
@@ -522,6 +526,7 @@ class Importer
                     'replaced_estimate_rows' => $replaced['estimate_rows'], 'replaced_estimate_amount' => $replaced['estimate_amount']])]);
         });
         FamilyLinker::rebuild($batch->client_id);
+        Catalog::refresh($batch->client_id, 'import', $adminId ?? null);
         AuditLog::record('import.published', $batch->client_id, ['batch' => $batch->id, 'type' => $batch->type, 'admin' => $adminId,
             'mode' => $batch->import_mode, 'replaced_rows' => $replaced['rows']]);
     }
@@ -568,6 +573,7 @@ class Importer
             $batch->update(['status' => 'rolled_back', 'rolled_back_at' => now()]);
         });
         FamilyLinker::rebuild($batch->client_id);
+        Catalog::refresh($batch->client_id, 'import', $adminId ?? null);
         AuditLog::record('import.rolled_back', $batch->client_id, ['batch' => $batch->id, 'type' => $batch->type, 'admin' => $adminId, 'restored_rows' => $restored]);
     }
 

@@ -37,7 +37,8 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
         Route::get('dashboard', [Portal::class, 'dashboard'])->name('dashboard');
         Route::get('analysis', [Portal::class, 'analysis'])->name('analysis');
         Route::get('consumptions', fn () => redirect()->route('client.analysis'))->name('consumptions');
-        Route::get('zero-value', [Portal::class, 'zero'])->name('zero');
+        // V4: the Zero-Value Transactions page was removed (a count stays on the Executive Dashboard); old links land there.
+        Route::get('zero-value', fn () => redirect()->route('client.dashboard'));
         Route::get('active-members', [Portal::class, 'members'])->name('members');
         Route::post('active-members/export', [Portal::class, 'exportMembers'])->middleware('throttle:portal-export')->name('members.export');
         Route::prefix('api')->name('api.')->middleware('throttle:portal-api')->group(function () {
@@ -51,7 +52,6 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
             Route::post('person/claims', [Portal::class, 'personClaims'])->name('person.claims');
             Route::post('families', [Portal::class, 'families'])->name('families');
             Route::post('family', [Portal::class, 'family'])->name('family');
-            Route::post('zero', [Portal::class, 'zeroSummary'])->name('zero');
             Route::post('members', [Portal::class, 'memberList'])->name('members');
         });
     });

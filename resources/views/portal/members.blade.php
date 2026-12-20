@@ -30,7 +30,7 @@
 <section class="pt-filters" data-mfilters>
     <div class="pt-filters__grid">
         <label class="pt-field pt-field--wide"><span>{{ __('portal.an.filters') }}</span><input type="search" data-m="q" maxlength="80" placeholder="{{ __('portal.members_search') }}"></label>
-        @foreach (['class', 'plan', 'branch', 'relation', 'gender'] as $k)
+        @foreach (['plan', 'region', 'relation', 'gender'] as $k)
             <label class="pt-field" data-mf="{{ $k }}" hidden><span>{{ __('portal.f.'.$k) }}</span><select data-m="{{ $k }}"><option value="">{{ __('portal.any') }}</option></select></label>
         @endforeach
     </div>

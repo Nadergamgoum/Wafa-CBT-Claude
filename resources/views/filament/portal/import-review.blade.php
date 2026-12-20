@@ -123,6 +123,18 @@
     </div>
     @endif
 
+    @if (! empty($s['catalog']))
+    <div class="bx">
+        <div class="h">Mapping validation (plans · regions · medical services) — before acceptance</div>
+        <table><thead><tr><th>Field</th><th class="r">Rows mapped</th><th class="r">Rows unmapped</th><th>Unmapped values (rows)</th></tr></thead><tbody>
+        @foreach ($s['catalog'] as $kind => $c)
+            <tr><td>{{ \App\Portal\Catalog::KINDS[$kind] ?? $kind }}</td><td class="r mono">{{ number_format($c['mapped']) }}</td><td class="r mono {{ $c['unmapped'] ? 'bad' : 'ok' }}">{{ number_format($c['unmapped']) }}</td>
+                <td>{{ collect($c['values'])->map(fn ($n, $v) => $v.' ('.number_format($n).')')->implode(' · ') ?: '—' }}</td></tr>
+        @endforeach
+        </tbody></table>
+        <div class="mut" style="margin-top:.4rem">Unmapped values stay as they are in the file and are never guessed. Approve them under Client portal → Value mappings (before or after publication); amounts are never affected.</div>
+    </div>
+    @endif
 
     @if ($affected)
     <div class="bx">

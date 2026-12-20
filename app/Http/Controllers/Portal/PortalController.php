@@ -12,7 +12,6 @@ use App\Portal\FamilyQuery;
 use App\Portal\MemberQuery;
 use App\Portal\People;
 use App\Portal\Spreadsheet\XlsxWriter;
-use App\Portal\ZeroValue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -52,13 +51,6 @@ class PortalController extends Controller
         abort_unless($request->user('client')->may('dashboard'), 403);
 
         return view('portal.analysis', $this->context($request));
-    }
-
-    public function zero(Request $request)
-    {
-        abort_unless($request->user('client')->may('dashboard'), 403);
-
-        return view('portal.zero', $this->context($request));
     }
 
     public function members(Request $request)
@@ -115,9 +107,8 @@ class PortalController extends Controller
     {
         $filters = ClaimFilters::fromRequest($request);
         abort_unless($request->user('client')->may('dashboard') && People::available($filters), 403);
-        $scope = $request->input('scope') === 'zero' ? 'zero' : 'all';
 
-        return response()->json(['items' => (new People($filters))->search((string) $request->input('q', ''), $scope)]);
+        return response()->json(['items' => (new People($filters))->search((string) $request->input('q', ''))]);
     }
 
     public function person(Request $request)
@@ -144,21 +135,12 @@ class PortalController extends Controller
         $people = new People($filters);
         $p = $people->decode((string) $request->input('ref', ''));
         abort_if($p === null, 404);
-        $kind = $request->input('kind') === 'zero' ? 'zero' : 'paid';
         $page = (int) $request->input('page', 1);
         if ($page === 1) {
-            AuditLog::record('claims.viewed', $user->client_id, ['kind' => $kind, 'filters' => array_keys($filters->values)]);
+            AuditLog::record('claims.viewed', $user->client_id, ['filters' => array_keys($filters->values)]);
         }
 
-        return response()->json($people->claims($p, $kind, $page, (string) $request->input('sort', 'date_desc')));
-    }
-
-    public function zeroSummary(Request $request)
-    {
-        abort_unless($request->user('client')->may('dashboard'), 403);
-        $filters = ClaimFilters::fromRequest($request);
-
-        return $this->noData($request, $filters) ?? response()->json((new ZeroValue($filters))->summary() + ['no_data' => false]);
+        return response()->json($people->claims($p, $page, (string) $request->input('sort', 'date_desc')));
     }
 
     public function memberList(Request $request)
@@ -209,11 +191,7 @@ class PortalController extends Controller
         $headers = array_map(fn ($c) => __('portal.member_cols.'.$c), $cols);
         $tmp = tempnam(sys_get_temp_dir(), 'mbr');
         XlsxWriter::write($tmp, 'Active members', $headers, $q->query()->orderBy('name')->lazy(1000)->map(
-            fn (Member $m) => array_map(fn ($c) => match ($c) {
-                'is_employee' => $m->is_employee === null ? null : ($m->is_employee ? 'Y' : 'N'),
-                'start_date', 'first_eligibility_date', 'expiry_date' => $m->{$c}?->format('Y-m-d'),
-                default => $m->{$c},
-            }, $cols)
+            fn (Member $m) => array_map(fn ($c) => MemberQuery::value($m, $c), $cols)
         ));
         AuditLog::record('members.exported', $user->client_id, ['rows' => $count, 'filters' => array_keys($q->values)]);
         $name = 'active-members-'.str($user->client->slug)->slug().'-'.now()->format('Ymd-His').'.xlsx';

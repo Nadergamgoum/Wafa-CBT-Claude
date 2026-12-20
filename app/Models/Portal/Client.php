@@ -2,8 +2,10 @@
 
 namespace App\Models\Portal;
 
+use App\Portal\FieldAccess;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 class Client extends Model
@@ -11,7 +13,7 @@ class Client extends Model
     protected $table = 'portal_clients';
 
     protected $fillable = ['name', 'name_ar', 'slug', 'logo_path', 'currency', 'is_active', 'is_demo',
-        'member_level_access', 'small_group_threshold', 'notes', 'field_access', 'family_link'];
+        'member_level_access', 'small_group_threshold', 'notes', 'field_access', 'family_link', 'catalog'];
 
     /** How claim lines are grouped into families (see App\Portal\FamilyLinker). */
     public const FAMILY_LINKS = [
@@ -22,7 +24,7 @@ class Client extends Model
     ];
 
     protected $casts = ['is_active' => 'boolean', 'is_demo' => 'boolean', 'member_level_access' => 'boolean',
-        'small_group_threshold' => 'integer', 'field_access' => 'array'];
+        'small_group_threshold' => 'integer', 'field_access' => 'array', 'catalog' => 'array'];
 
     public function users(): HasMany
     {
@@ -60,7 +62,7 @@ class Client extends Model
      * What the published consumption data covers (optionally for one insurance policy): the latest "Data through"
      * date, the reporting period and the last publication time. Never derived from today's date.
      *
-     * @return array{data_through: ?\Illuminate\Support\Carbon, reporting_start: ?\Illuminate\Support\Carbon, reporting_end: ?\Illuminate\Support\Carbon, updated_at: ?\Illuminate\Support\Carbon, batches: int}
+     * @return array{data_through: ?Carbon, reporting_start: ?Carbon, reporting_end: ?Carbon, updated_at: ?Carbon, batches: int}
      */
     public function consumptionCoverage(?int $periodId = null): array
     {
@@ -70,10 +72,10 @@ class Client extends Model
         $start = (clone $q)->min('reporting_start');
         $end = (clone $q)->max('reporting_end');
         $updated = (clone $q)->max('published_at');
-        $c = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v) : null;
+        $c = fn ($v) => $v ? Carbon::parse($v) : null;
 
         return ['data_through' => $c($through), 'reporting_start' => $c($start), 'reporting_end' => $c($end),
-            'updated_at' => $updated ? \Illuminate\Support\Carbon::parse($updated, 'UTC') : null, 'batches' => (clone $q)->count()];
+            'updated_at' => $updated ? Carbon::parse($updated, 'UTC') : null, 'batches' => (clone $q)->count()];
     }
 
     /** The members list currently shown: its "as of" date and publication time. */
@@ -84,9 +86,9 @@ class Client extends Model
         return ['as_of' => $b?->as_of, 'updated_at' => $b?->published_at];
     }
 
-    public function fields(): \App\Portal\FieldAccess
+    public function fields(): FieldAccess
     {
-        return new \App\Portal\FieldAccess($this->field_access ?? []);
+        return new FieldAccess($this->field_access ?? []);
     }
 
     public function familyEnabled(): bool

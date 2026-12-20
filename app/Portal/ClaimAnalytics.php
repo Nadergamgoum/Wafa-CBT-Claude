@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * Client analytics computed from ONE filtered set of published consumption rows, so every KPI, chart and table on a
  * page reconciles to the same total. Amounts include published offline ESTIMATES (approved by WAFA); transaction
  * counts are actual insurer lines only. "Paid transactions" are actual lines with a non-zero amount; zero-value lines
- * are counted separately (they never change a total). No limits, budgets, loss ratios or enrolment figures are
+ * are counted (never listed) and never change a total. Plans and regions are the CANONICAL values (App\Portal\Catalog);
+ * the insurance class is internal. Nothing distinguishes estimates from actual lines in client output. No limits, budgets, loss ratios or enrolment figures are
  * invented, and fields hidden by the admin's visibility settings are never selected or returned. Employee status is
  * never used to include or exclude rows and is never returned.
  */
@@ -33,8 +34,11 @@ class ClaimAnalytics
     public const CLAIMANTS = "COUNT(DISTINCT CASE WHEN amount <> 0 THEN COALESCE(member_no, staff_no, '') END)";
 
     /** Chart key => consumption field governing it. */
-    public const CHART_FIELDS = ['sub_category' => 'sub_category', 'plan' => 'plan', 'class' => 'class', 'provider' => 'provider',
+    public const CHART_FIELDS = ['sub_category' => 'sub_category', 'plan' => 'plan', 'region' => 'region', 'provider' => 'provider',
         'diagnosis' => 'diagnosis', 'relation' => 'relation', 'medical_category' => 'medical_category'];
+
+    /** Chart key => column (canonical plan label; canonical region). */
+    public const CHART_COLUMNS = ['plan' => 'plan_label', 'region' => 'region'];
 
     /** Cost bands (EGP per paid transaction) for the concentration chart. */
     public const BANDS = [[0.01, 100], [100, 500], [500, 1000], [1000, 5000], [5000, 20000], [20000, null]];
@@ -94,13 +98,15 @@ class ClaimAnalytics
         }
         $kpis += $this->relationSplit();
         $charts = [];
-        foreach (['sub_category' => [8, false], 'provider' => [10, false], 'plan' => [8, false], 'class' => [8, false], 'diagnosis' => [10, true]] as $col => [$limit, $sens]) {
-            $charts[$col] = $this->visible(self::CHART_FIELDS[$col]) ? $this->breakdown($col, $limit, $sens) : null;
+        foreach (['sub_category' => [8, false], 'provider' => [10, false], 'plan' => [8, false], 'region' => [8, false], 'diagnosis' => [10, true]] as $key => [$limit, $sens]) {
+            $charts[$key] = $this->visible(self::CHART_FIELDS[$key]) ? $this->breakdown(self::CHART_COLUMNS[$key] ?? $key, $limit, $sens) : null;
+        }
+        if ($charts['region']) {
+            $charts['region'] += $this->regionCoverage($kpis['total']);
         }
 
         return [
             'suppressed' => false,
-            'has_estimates' => $this->base()->where('is_estimate', true)->exists(),
             'kpis' => $kpis,
             'monthly' => $this->monthly(),
             'charts' => $charts,
@@ -113,23 +119,17 @@ class ClaimAnalytics
         $kpis = $this->totals() + $this->relationSplit();
         $total = $kpis['total'] ?: 1.0;
         $services = $this->visible('sub_category') ? $this->breakdown('sub_category', 12) : null;
-        $plans = $this->visible('plan') ? $this->breakdown('plan', 8) : null;
-        $classes = $this->visible('class') ? $this->breakdown('class', 8) : null;
-        // A single-class policy carries its benefit tiers in the plan: say so instead of showing a one-bar chart.
-        $classCount = $classes ? count($classes['items']) + ($classes['other']['groups'] ?? 0) : 0;
+        $plans = $this->visible('plan') ? $this->breakdown('plan_label', 8) : null;
+        $regions = $this->visible('region') ? $this->breakdown('region', 8) : null;
         $top = fn (?array $b) => $b && $b['items'] ? $b['items'][0] + ['share' => round($b['items'][0]['total'] / $total * 100, 1)] : null;
 
         $inpatient = (clone $this->base())->where(fn ($w) => $w->where('sub_category', 'In-Hospital')->orWhereNotNull('confinement_type'))
             ->toBase()->selectRaw('COALESCE(SUM(amount),0) as total, '.self::PAID.' as paid')->first();
 
         return [
-            'has_estimates' => $this->base()->where('is_estimate', true)->exists(),
             'kpis' => $kpis + [
                 'top_service' => $top($services),
                 'top_plan' => $top($plans),
-                'top_class' => $top($classes),
-                'class_count' => $classCount,
-                'single_class' => $classCount === 1 ? $classes['items'][0]['label'] : null,
                 'families' => $this->filters->user->client->familyEnabled()
                     ? (int) $this->base()->toBase()->whereNotNull('family_key')->where('amount', '<>', 0)->distinct()->count('family_key') : null,
                 'inpatient' => ['total' => round((float) $inpatient->total, 2), 'paid_lines' => (int) $inpatient->paid,
@@ -139,12 +139,21 @@ class ClaimAnalytics
             'services' => $services,
             'providers' => $this->visible('provider') ? $this->breakdown('provider', 10) + ['concentration' => $this->concentration('provider')] : null,
             'plans' => $plans,
-            'classes' => $classCount > 1 ? $classes : null,
+            'regions' => $regions && $regions['items'] ? $regions + $this->regionCoverage($kpis['total']) : null,
             'diagnoses' => $this->visible('diagnosis') ? $this->breakdown('diagnosis', 10, true) : null,
             'relation' => $this->visible('relation') ? $this->relationDetail() : null,
             'bands' => $this->bands(),
             'claimants' => $this->claimantConcentration(),
         ];
+    }
+
+    /** Share of the selection whose region is known (linked through verified Active Members identifiers). */
+    protected function regionCoverage(float $total): array
+    {
+        $linked = (float) $this->base()->whereNotNull('region')->sum('amount');
+
+        return ['coverage' => ['linked' => round($linked, 2), 'share' => $total ? round($linked / $total * 100, 1) : 0.0,
+            'unlinked' => round($total - $linked, 2)]];
     }
 
     /** Principal vs dependant amounts (relation labels as provided by the insurer). */
@@ -329,7 +338,7 @@ class ClaimAnalytics
         $fields = $this->filters->fields;
         $ok = fn (string $f) => $fields->allows('consumption', $f, 'filterable');
         $out = [];
-        foreach (['class' => 'class', 'plan' => 'plan', 'sub_category' => 'sub_category'] as $k => $col) {
+        foreach (['plan' => 'plan_label', 'region' => 'region', 'sub_category' => 'sub_category'] as $k => $col) {
             $out[$k] = $ok($k) ? $distinct($col) : [];
         }
         $range = $base()->selectRaw('MIN(claim_date) as a, MAX(claim_date) as b')->first();
@@ -351,7 +360,7 @@ class ClaimAnalytics
         return $out + [
             'months' => $months,
             'policies' => $policies,
-            'filterable' => array_values(array_filter(['class', 'plan', 'sub_category', 'provider', 'diagnosis'], $ok)),
+            'filterable' => array_values(array_filter(['plan', 'region', 'sub_category', 'provider', 'diagnosis'], $ok)),
             'lookups' => array_values(array_filter(['provider', 'diagnosis'], $ok)),
             'date_min' => $range?->a ? substr((string) $range->a, 0, 10) : null, 'date_max' => $range?->b ? substr((string) $range->b, 0, 10) : null,
         ];

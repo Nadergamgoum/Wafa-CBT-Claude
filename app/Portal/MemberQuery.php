@@ -10,17 +10,38 @@ use Illuminate\Support\Facades\Validator;
 /**
  * Active Members list: validated filters, scoped to the signed-in client's latest published list. Only ACTIVE members
  * are ever listed. Columns, filters, search and export columns follow the client's admin field-visibility settings.
- * Families are grouped only by the insurer's explicit principal number (never by surname).
+ * Families are grouped only by the insurer's explicit principal number (never by surname). V4: the plan shown is the
+ * canonical plan and the region the canonical region (App\Portal\Catalog); class and the raw branch code are internal.
  */
 class MemberQuery
 {
-    public const EXPORT_COLUMNS = ['member_no', 'staff_no', 'name', 'relation', 'gender', 'age', 'plan', 'class', 'branch',
+    public const EXPORT_COLUMNS = ['member_no', 'staff_no', 'name', 'relation', 'gender', 'age', 'plan', 'region',
         'is_employee', 'first_eligibility_date', 'start_date', 'expiry_date'];
 
-    public const FILTERS = ['plan', 'class', 'relation', 'gender', 'branch'];
+    public const FILTERS = ['plan', 'region', 'relation', 'gender'];
 
-    public const COLUMNS = ['member_no', 'staff_no', 'name', 'relation', 'gender', 'age', 'plan', 'class', 'branch', 'start_date',
+    public const COLUMNS = ['member_no', 'staff_no', 'name', 'relation', 'gender', 'age', 'plan', 'region', 'start_date',
         'expiry_date', 'first_eligibility_date', 'is_employee'];
+
+    /** Client field => database column (where they differ). */
+    public const COLUMN_OF = ['plan' => 'plan_label'];
+
+    public static function col(string $field): string
+    {
+        return self::COLUMN_OF[$field] ?? $field;
+    }
+
+    /** Client-facing value of a field for one member (dates as Y-m-d, employee flag as Y/N). */
+    public static function value(Member $m, string $c): mixed
+    {
+        $v = $m->{self::col($c)};
+
+        return match (true) {
+            $v instanceof \DateTimeInterface => $v->format('Y-m-d'),
+            $c === 'is_employee' => $v === null ? null : ($v ? 'Y' : 'N'),
+            default => $v,
+        };
+    }
 
     public array $values = [];
 
@@ -59,12 +80,12 @@ class MemberQuery
             ->where(fn (Builder $w) => $w->whereNull('status')->orWhere('status', 'active'));
         foreach (self::FILTERS as $f) {
             if (isset($this->values[$f])) {
-                $q->where($f, $this->values[$f]);
+                $q->where(self::col($f), $this->values[$f]);
             }
         }
         if (isset($this->values['q'])) {
             $term = '%'.ClaimFilters::like($this->values['q']).'%';
-            $cols = array_values(array_filter(['name', 'staff_no', 'member_no', 'class', 'branch'], fn ($c) => $this->fields->allows('members', $c, 'searchable')));
+            $cols = array_values(array_filter(['name', 'staff_no', 'member_no'], fn ($c) => $this->fields->allows('members', $c, 'searchable')));
             $cols ? $q->where(function (Builder $w) use ($cols, $term) {
                 foreach ($cols as $c) {
                     $w->orWhere($c, 'like', $term);
@@ -79,12 +100,7 @@ class MemberQuery
     {
         $out = [];
         foreach ($cols as $c) {
-            $v = $m->{$c};
-            $out[$c] = match (true) {
-                $v instanceof \DateTimeInterface => $v->format('Y-m-d'),
-                $c === 'is_employee' => $v === null ? null : ($v ? 'Y' : 'N'),
-                default => $v,
-            };
+            $out[$c] = self::value($m, $c);
         }
 
         return $out;
@@ -93,7 +109,7 @@ class MemberQuery
     public function page(int $page): array
     {
         $cols = $this->columns();
-        $p = $this->query()->orderBy('name')->orderBy('id')->paginate(25, array_merge(['id'], $cols), 'page', max(1, min($page, 10000)));
+        $p = $this->query()->orderBy('name')->orderBy('id')->paginate(25, array_merge(['id'], array_map([self::class, 'col'], $cols)), 'page', max(1, min($page, 10000)));
 
         return [
             'columns' => $cols,
@@ -148,8 +164,8 @@ class MemberQuery
         $out = [];
         foreach (self::FILTERS as $f) {
             $out[$f] = $this->fields->allows('members', $f, 'filterable')
-                ? Member::query()->forClient($this->user->client_id)->published()->whereNotNull($f)->where($f, '!=', '')
-                    ->distinct()->orderBy($f)->limit(200)->pluck($f)->all()
+                ? Member::query()->forClient($this->user->client_id)->published()->whereNotNull(self::col($f))->where(self::col($f), '!=', '')
+                    ->distinct()->orderBy(self::col($f))->limit(200)->pluck(self::col($f))->all()
                 : [];
         }
 
@@ -165,7 +181,7 @@ class MemberQuery
             'principals' => (clone $q)->where('relation', 'PRINCIPAL')->count(),
             'dependents' => (clone $q)->whereNotNull('relation')->where('relation', '!=', 'PRINCIPAL')->count(),
             'by_plan' => $this->fields->allows('members', 'plan', 'visible')
-                ? (clone $q)->selectRaw('plan as label, COUNT(*) as n')->whereNotNull('plan')->groupBy('plan')->orderByDesc('n')->get()
+                ? (clone $q)->selectRaw('plan_label as label, COUNT(*) as n')->whereNotNull('plan_label')->groupBy('plan_label')->orderByDesc('n')->get()
                     ->map(fn ($r) => ['label' => $r->label, 'n' => (int) $r->n])->all() : [],
             'families_available' => (clone $q)->whereNotNull('principal_no')->where('principal_no', '!=', '')->exists(),
         ];

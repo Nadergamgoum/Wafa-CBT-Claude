@@ -14,7 +14,6 @@
     <p class="pt-note pt-note--card">{{ __('portal.an.search_off') }}</p>
 @endif
 @include('portal.partials.filters')
-<p class="pt-estimates" data-estimates-note hidden>{{ __('portal.estimates_note') }}</p>
 <div class="pt-state" data-state hidden></div>
 
 <section class="pt-agg" data-agg>
@@ -23,7 +22,7 @@
     <div class="pt-grid">
         <article class="pt-card pt-span-12"><header class="pt-card__head"><div><h2>{{ __('portal.an.charts.monthly') }}</h2></div></header>
             <div class="pt-chart pt-chart--h260"><canvas data-chart="a-monthly" role="img" aria-label="{{ __('portal.an.charts.monthly') }}"></canvas></div></article>
-        @foreach (['sub_category' => 6, 'provider' => 6, 'plan' => 6, 'diagnosis' => 6] as $k => $span)
+        @foreach (['sub_category' => 6, 'provider' => 6, 'plan' => 6, 'region' => 6, 'diagnosis' => 12] as $k => $span)
             <article class="pt-card pt-span-{{ $span }}" data-agg-card="{{ $k }}" hidden><header class="pt-card__head"><div><h2>{{ __('portal.an.charts.'.$k) }}</h2></div></header>
                 <div class="pt-rank pt-rank--compact" data-arank="{{ $k }}"></div><p class="pt-note" data-anote="{{ $k }}" hidden></p></article>
         @endforeach

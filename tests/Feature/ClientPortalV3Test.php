@@ -135,7 +135,7 @@ class ClientPortalV3Test extends TestCase
         $this->assertSame(1, $claims->json('total'));
         $this->assertNoStatus($claims->getContent(), 'claims');
 
-        foreach (['/client/dashboard', '/client/analysis', '/client/zero-value', '/client/active-members'] as $page) {
+        foreach (['/client/dashboard', '/client/analysis', '/client/active-members'] as $page) {
             $html = $this->actingAs($u->fresh(), 'client')->get($page)->assertOk()->getContent();
             $this->assertStringNotContainsString('member_status', $html, $page);
             $this->assertStringNotContainsString(__('portal.member_cols.status'), $html, $page);
@@ -155,19 +155,18 @@ class ClientPortalV3Test extends TestCase
         $this->assertSame(2, $k['claimants'], 'people with only zero-value lines are not claimants');
         $this->assertEqualsWithDelta(75, $k['avg_line'], 0.001);
 
-        $z = $this->api($u, 'zero')->assertOk();
-        $this->assertSame(3, $z->json('kpis.zero_lines'));
-        $this->assertSame(3, $z->json('kpis.people'));
-        $this->assertStringNotContainsString('rejected', strtolower($z->getContent()));
-        $this->assertStringNotContainsString('row_hash', $z->getContent());
+        // V4: no client listing of zero-value records (the page and its API are gone; the count stays on the dashboard).
+        $this->api($u, 'zero')->assertNotFound();
+        $this->actingAs($u->fresh(), 'client')->get('/client/zero-value')->assertRedirect('/client/dashboard');
+        $this->actingAs($u->fresh(), 'client')->get('/client/dashboard')->assertOk()->assertSee('Zero-value transactions')
+            ->assertDontSee('rejected')->assertDontSee('client/zero-value');
 
         $ref = $this->api($u, 'people', ['q' => '5000'])->json('items.0.ref');
-        $this->assertSame(1, $this->api($u, 'person/claims', ['ref' => $ref, 'kind' => 'paid'])->json('total'));
-        $zero = $this->api($u, 'person/claims', ['ref' => $ref, 'kind' => 'zero'])->assertOk();
-        $this->assertSame(1, $zero->json('total'));
-        $this->assertEqualsWithDelta(0, $zero->json('data.0.amount'), 0.001);
+        $paid = $this->api($u, 'person/claims', ['ref' => $ref, 'kind' => 'zero'])->assertOk();
+        $this->assertSame(1, $paid->json('total'), 'a "zero" request still only lists paid records');
+        $this->assertNotEquals(0.0, (float) $paid->json('data.0.amount'));
         foreach (['claim_no', 'claim_ref', 'batch_id', 'row_hash', 'icd', 'id'] as $key) {
-            $this->assertArrayNotHasKey($key, $zero->json('data.0'), "claims never carry $key");
+            $this->assertArrayNotHasKey($key, $paid->json('data.0'), "claims never carry $key");
         }
     }
 
@@ -259,7 +258,7 @@ class ClientPortalV3Test extends TestCase
     {
         $this->publish([[100, []]]);
         $u = $this->user('client_admin');
-        foreach (['/client/dashboard', '/client/analysis', '/client/zero-value'] as $page) {
+        foreach (['/client/dashboard', '/client/analysis'] as $page) {
             $html = $this->actingAs($u->fresh(), 'client')->get($page)->assertOk()->getContent();
             $this->assertStringNotContainsString('View only — consumption data cannot be exported', $html);
             $this->assertStringNotContainsString('Policy period', $html);

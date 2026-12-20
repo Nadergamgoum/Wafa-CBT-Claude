@@ -225,6 +225,47 @@ Headers are matched with Arabic letters preserved (alef forms unified).
 - Clients see no offline wording, amounts or warnings; offline is part of each line, never an extra estimate line.
 - `N/A` in yes/no columns means "not provided" (same as an empty cell).
 
+## V4: canonical plans & regions, zero-value count, Offline engine
+
+### Plans and regions (Admin → Client portal → Clients → *Catalog*; *Value mappings*)
+- Each client has a **catalog**: canonical plans with an annual **individual** limit (Kazyon: A+ 150,000 · A 100,000 · B+ 60,000 · B 60,000 EGP),
+  canonical regions with approved aliases (Kazyon: HQ, Assiut, Behaira, 10 Ramadan, New Giza, Old Giza, Sadat) and the Offline target service groups.
+  Apply a preset once with `php artisan portal:catalog <client-slug> --preset=kazyon [--exception-pool=500000]` (aggregates only are printed).
+- Raw values found in the files are listed under **Value mappings** with their line/member counts. Normalisation ignores case, spacing and
+  punctuation but keeps `+`, so **A+ is never equated with A** (nor B+ with B). A value is auto-approved only when it is an explicit plan tier whose
+  written limit (e.g. "( 150k )") agrees with the catalog, or an exact region name / approved alias. Anything else (e.g. a plan without an explicit tier,
+  "HO") stays **Needs review**, unmapped, until an admin decides. Admin decisions are never overwritten.
+- Canonical values are written to DERIVED columns (`plan_label`, `plan_code`, `region`, `region_source`); raw values and amounts are never changed.
+  They are rebuilt after every publication, rollback, Offline publication, catalog edit and mapping decision.
+- Region of a claim line: the exact membership number in the published Active Members list, with exactly one region; otherwise (option) its verified
+  family's region when that family has exactly one. Everything else stays unlinked and the client sees the linked share ("The region is known for x %").
+- Every staged import shows a **Mapping validation** table (rows mapped / unmapped per plan, region, service) before acceptance.
+- Clients see **Plan** (canonical) and **Region**; the insurance class and the raw branch code are internal (`FieldAccess::NEVER_CLIENT`).
+
+### Zero-value transactions
+- The client page and its API were removed (`/client/zero-value` redirects to the dashboard). The Executive Dashboard shows a count only
+  ("Recorded with no amount · not part of any total"). The lines stay in the database and never enter monetary totals.
+
+### Offline engine (Admin → Offline adjustments) — future months only
+1. Select the policy and insurance months, target service groups, optional extra filters, and a fixed total or a percentage
+   (percentage of all actual consumption of the selected months).
+2. **Refresh preview** shows who qualifies: members out of service by ONE verified deletion date on or before the end of the last selected month
+   (inconsistent dates, unmapped plans, no target-service consumption and people at their limit are excluded and counted).
+3. **Calculate**: monthly target = total × month actual ÷ actual of all selected months (cents, largest remainder); within a month, proportional to
+   eligible line amounts, capped per person at plan limit − (policy-year actual + other published estimates); capped shares are redistributed to people
+   with capacity; cents never exceed a cap. One estimate row per source line (`estimate_of_claim_id`). Any **unallocated** remainder blocks approval.
+4. **Approve**, **Publish** (atomic). **Replaces**: publishing withdraws the named earlier adjustment in the same step; a second adjustment on the same months
+   without it is refused. **Unpublish** reverses.
+- Months published from a prepared workbook (with an original/offline split, e.g. Kazyon months 1–6) are refused: they already include their Offline addition.
+- Clients see only the final totals: no note, flag, percentage or rule.
+- **Adjusted workbook** (Insurance policies → *Months & workbook*): insurer columns unchanged, plus `OFFLINE ADDITION` and `FINAL ADJUSTED AMOUNT`
+  when estimates exist; it reconciles to actual + estimates.
+
+### Exception pool
+- Set per policy (Insurance policies → edit → *Exception pool*). Reported on *Months & workbook*: members whose actual consumption exceeds their limit and the
+  excess (preserved, **not attributed**). Separate from Offline: nothing is deducted or attributed automatically and no balance is shown until verified
+  approvals are recorded (future accounting phase).
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:

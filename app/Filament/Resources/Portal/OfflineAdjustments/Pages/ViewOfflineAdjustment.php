@@ -40,7 +40,7 @@ class ViewOfflineAdjustment extends ViewRecord
                 ->action(fn () => $this->run(fn () => OfflineAdjustments::approve($a(), auth()->id()), 'Approved')),
             Action::make('publish')->label('Publish to client')->icon('heroicon-o-check-badge')->color('success')
                 ->visible(fn () => $a()->status === 'approved')->requiresConfirmation()
-                ->modalDescription('Adds the approved estimate lines to the client dashboards in one atomic step. Clients see only the totals and the note "Consumption figures may include estimated claims not yet fully settled." — never the rule, percentage or this request.')
+                ->modalDescription('Adds the approved estimate lines to the client dashboards in one atomic step. Clients see only the resulting totals (no note, flag or label) — never the rule, percentage, eligibility or this request. Actual claims are not changed.')
                 ->action(fn () => $this->run(fn () => OfflineAdjustments::publish($a(), auth()->id()), 'Published')),
             Action::make('unpublish')->label('Unpublish')->icon('heroicon-o-arrow-uturn-left')->color('danger')
                 ->visible(fn () => in_array($a()->status, ['published', 'superseded'], true))->requiresConfirmation()

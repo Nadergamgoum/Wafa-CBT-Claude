@@ -22,14 +22,12 @@ function setText(sel, text) { const el = $(sel); if (el) el.textContent = text; 
 function render(r) {
     const k = r.kpis;
     const total = k.total || 0;
-    $('[data-estimates-note]').hidden = !r.has_estimates;
 
     // Hero
     setText('[data-x="total"]', compactMoney(total));
     setText('[data-x="total_exact"]', money2(total));
     setText('[data-x="paid_lines"]', nf.format(k.paid_lines));
     setText('[data-x="claimants"]', nf.format(k.claimants));
-    setText('[data-x="zero_note"]', k.zero_lines ? t(X.zero_note, { n: nf.format(k.zero_lines) }) : '');
     const m = r.monthly || [];
     if (m.length) setText('[data-x="months_span"]', m.length > 1 ? `${m[0].short} – ${m[m.length - 1].short}` : m[0].short);
     spark(m);
@@ -50,12 +48,10 @@ function render(r) {
     kpi('avg_member', money(k.avg_member), null);
     if (k.top_service) kpi('top_service', v(k.top_service.label), `${compactMoney(k.top_service.total)} · ${t(X.share_of_total, { pct: pct(k.top_service.share) })}`, k.top_service.share);
     else $('[data-k="top_service"]')?.remove();
-    const topPlan = k.class_count > 1 ? k.top_class : k.top_plan;
-    if (topPlan) {
-        const lab = $('[data-k="top_plan"] .pt-kpi__label');
-        if (lab && k.class_count > 1) lab.textContent = X.top_class;
-        kpi('top_plan', v(topPlan.label), `${compactMoney(topPlan.total)} · ${t(X.share_of_total, { pct: pct(topPlan.share) })}`, topPlan.share);
-    } else $('[data-k="top_plan"]')?.remove();
+    const topPlan = k.top_plan;
+    if (topPlan) kpi('top_plan', v(topPlan.label), `${compactMoney(topPlan.total)} · ${t(X.share_of_total, { pct: pct(topPlan.share) })}`, topPlan.share);
+    else $('[data-k="top_plan"]')?.remove();
+    kpi('zero_lines', nf.format(k.zero_lines || 0), null);
     if (k.principal != null) {
         const p = total ? (k.principal / total) * 100 : 0;
         const d = total ? (k.dependent / total) * 100 : 0;
@@ -77,7 +73,12 @@ function render(r) {
     compare(m);
     services(r);
     providers(r);
-    plans(r);
+    hbars('plans', r.plans, r);
+    hbars('regions', r.regions, r);
+    if (r.regions?.coverage && r.regions.coverage.share < 99.95) {
+        const n = $('[data-note="regions"]');
+        if (n) { n.hidden = false; n.textContent = t(X.region_coverage, { pct: pct(r.regions.coverage.share) }); }
+    }
     relation(r);
     if ($('[data-rank="diagnoses"]')) {
         rankList($('[data-rank="diagnoses"]'), r.diagnoses, { total, color: C.teal7, meta: (x) => `${nf.format(x.lines)} ${esc(X.transactions)}` });
@@ -225,16 +226,12 @@ function providers(r) {
     });
 }
 
-function plans(r) {
-    const single = r.kpis.single_class;
-    const b = r.classes || r.plans;
-    if (!$('[data-chart="plans"]')) return;
-    if (r.classes) setText('[data-plans-title]', X.classes);
-    const note = $('[data-single-class]');
-    if (note && single && !r.classes) { note.hidden = false; note.textContent = t(X.single_class, { c: single }); }
-    if (!b) { $('[data-chart="plans"]').closest('.pt-card').hidden = true; return; }
+// Horizontal bar card (canonical plans, canonical regions).
+function hbars(name, b, r) {
+    if (!$(`[data-chart="${name}"]`)) return;
+    if (!b || !b.items.length) { $(`[data-chart="${name}"]`).closest('.pt-card').hidden = true; return; }
     const items = b.items;
-    chart('plans', {
+    chart(name, {
         type: 'bar',
         data: { labels: items.map((x) => truncate(v(x.label), 30)), datasets: [{ data: items.map((x) => x.total), backgroundColor: items.map((_, i) => PALETTE[i % PALETTE.length]), borderRadius: 8, maxBarThickness: 30 }] },
         options: {
