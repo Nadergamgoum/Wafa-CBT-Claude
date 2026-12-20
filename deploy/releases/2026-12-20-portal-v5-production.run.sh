@@ -28,7 +28,13 @@ grep -qE '^PORTAL_DEMO_DATA=(true|1)' "$APP/.env" && { echo "ABORT: PORTAL_DEMO_
 mkdir -p "$HOME/deploy-work" "$HOME/backups" && chmod 700 "$HOME/backups"
 DONE="$HOME/deploy-work/portal-v5-production-$REL.done"; FAILED="$HOME/deploy-work/portal-v5-production-$REL.failed"
 [ -e "$DONE" ] && { echo "already deployed ($DONE)"; exit 0; }
-[ -e "$FAILED" ] && { echo "a previous run failed and stopped the release: $(cat "$FAILED")"; exit 0; }
+if [ -e "$FAILED" ]; then
+  # Retry only after a stop at the package download (nothing replaced: the first launcher named a package file that does
+  # not exist). hostinger-patch.sh re-checks every replaced file against the V4 baseline before changing anything.
+  if [ "${2:-}" = "retry-download" ] && grep -q ' patch failed$' "$FAILED" && ! ls "$FAILED".ack-* >/dev/null 2>&1; then  # once only
+    mv "$FAILED" "$FAILED.ack-$(date +%Y%m%d-%H%M%S)"; echo "previous stop acknowledged (package download failed, nothing replaced)"
+  else echo "a previous run failed and stopped the release: $(cat "$FAILED")"; exit 0; fi
+fi
 exec 9>"$HOME/deploy-work/portal.lock"; flock -n 9 || { echo "another run is in progress"; exit 0; }
 PHP=$(for p in /opt/alt/php83/usr/bin/php /opt/alt/php84/usr/bin/php /usr/bin/php php; do command -v "$p" >/dev/null 2>&1 && "$p" -r 'exit(PHP_VERSION_ID>=80300?0:1);' 2>/dev/null && { echo "$p"; break; }; done)
 vol() { grep -vE '^(portal_|last migration|redirects |count (portal_[a-z_]+|migrations|sessions|cache|cache_locks|jobs|job_batches|failed_jobs|leads|analytics_events|form_submissions|personal_access_tokens|password_reset_tokens) )' | sort; }
@@ -90,8 +96,12 @@ umask 077; echo "$BEFORE" > "$HOME/deploy-work/portal-v5-baseline-$TS.txt"; umas
 
 echo "== 3. patch"
 P="$HOME/deploy-work/hostinger-patch-$REL.sh"
-curl -fsSL "$BASE/deploy/hostinger-patch.sh" -o "$P"
-bash "$P" "$SITE" "$BASE/deploy/releases/2026-12-20-portal-v5-production.zip" "$SUM" migrate || stop "patch failed"
+curl -fsSL --retry 5 --retry-delay 5 "$BASE/deploy/hostinger-patch.sh" -o "$P" || stop "patch script download failed"
+Z="$HOME/deploy-work/portal-v5-$REL.zip"
+curl -fsSL --retry 5 --retry-delay 5 "$BASE/deploy/releases/2026-12-20-portal-v5.zip" -o "$Z" || stop "package download failed"
+echo "$SUM  $Z" | sha256sum -c - >/dev/null || stop "package checksum mismatch"
+bash "$P" "$SITE" "file://$Z" "$SUM" migrate || stop "patch failed"
+rm -f "$Z"
 rm -f "$P"
 cd "$APP"
 A1=$(figures); echo "after patch: $A1"; [ "$BEFORE" = "$A1" ] || stop "portal figures changed by the patch"
