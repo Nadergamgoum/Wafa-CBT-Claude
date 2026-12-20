@@ -314,6 +314,30 @@ their role or client. Client Administrators invite Analysts/Viewers (72-hour set
 Known limits: ClamAV is optional (`shell_exec` is disabled on the shared host); quick repeated identical events within 120 s send
 one notice; historical directory depends on superseded snapshots being retained.
 
+## V5.1 — Coming soon, one place per report, estimated-addition notices, Plan B, source region
+
+- **Service requests switch.** WAFA Admin → Client portal → **Request settings** → *Client access* →
+  "Enable online service requests for clients". Off by default. While off, the Services page shows the six request
+  cards as "Coming soon / قريبًا". Every request page, API, file link and POST is also refused on the server
+  (`PortalRequestsLive` middleware plus checks in `RequestService`). Workflows, data and Admin tools stay in place.
+  Switching it on needs no rebuild or redeploy, and each change is audited (`requests.enabled` / `requests.disabled`).
+- **Navigation.** Each report lives in one section:
+  - *Executive Dashboard*: KPIs, trend, insights and mix.
+  - *Consumption Analysis*: insurance month, Plan, Region, medical service, provider and diagnosis.
+  - *Employees & Families*: person and family search and consumption.
+  - *Active Members*: a flat directory plus export. Its "View consumption" button hands the identifier to Employees &
+    Families through sessionStorage, never in the URL.
+- **Estimated-addition notices.** The APIs return only `estimated: true|false` for the selection (company, person or
+  family). The approved EN/AR wording (`portal.est.*`) is shown once per section, only when the flag is true.
+- **Owner-confirmed mappings:** `php artisan portal:catalog <client> --map="plan:B=<raw value>"`. The raw value is kept;
+  derived columns are rebuilt; the change is audited.
+- **Region from the line's own source value.** `portal_claims.source_region` holds the insurer file's region / branch
+  column ("REFERENCE"), kept as written. New imports store it. For existing lines, run
+  `php artisan portal:source-region <client> [--dry-run]`. It matches each line to its own stored row (batch + row
+  number) and checks that row's membership number and insurer amount, skipping the whole batch on any mismatch. Region
+  order: membership number → staff number → historical list → **line source value** → verified family. Unmapped values
+  are never guessed.
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:

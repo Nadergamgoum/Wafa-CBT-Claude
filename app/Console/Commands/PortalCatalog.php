@@ -18,6 +18,7 @@ class PortalCatalog extends Command
     protected $signature = 'portal:catalog {client : Client id or slug} {--preset= : Preset key from config/portal.php}
         {--force : Replace an existing catalog with the preset} {--exception-pool= : Exception pool (EGP) for the latest policy, when not set}
         {--alias=* : Owner-confirmed alias, "region:HQ=HO" (kind:canonical=alias); re-checks values awaiting review}
+        {--map=* : Owner-confirmed value mapping, "plan:B=<raw value>" (kind:canonical=raw); the raw value is kept as written}
         {--dry-run : Only show the current summary}';
 
     protected $description = 'Configure and apply a client catalog (plan / region / service mappings; derived columns only)';
@@ -57,6 +58,21 @@ class PortalCatalog extends Command
             }
             AuditLog::record('catalog.alias_added', $client->id, ['kind' => $m[1], 'canonical' => trim($m[2]), 'alias' => trim($m[3]), 'by' => 'owner-confirmed']);
             $this->line("Alias added to {$m[1]} \"".trim($m[2]).'".');
+        }
+        foreach ((array) $this->option('map') as $spec) {
+            if (preg_match('/^(plan|region|service):([^=]+)=(.+)$/su', (string) $spec, $m) !== 1) {
+                $this->error("Invalid mapping \"$spec\" (expected kind:canonical=raw value).");
+
+                return self::FAILURE;
+            }
+            [$kind, $canonical, $raw] = [$m[1], trim($m[2]), $m[3]];
+            if (! $catalog->approve($kind, $canonical, $raw)) {
+                $this->error("Unknown {$kind} \"{$canonical}\" or raw value not observed.");
+
+                return self::FAILURE;
+            }
+            AuditLog::record('catalog.mapping_approved', $client->id, ['kind' => $kind, 'canonical' => $canonical, 'source' => Catalog::key($raw), 'by' => 'owner-confirmed']);
+            $this->line("Mapping approved: {$kind} \"".Catalog::key($raw)."\" -> {$canonical}.");
         }
         if (($pool = $this->option('exception-pool')) !== null) {
             $policy = Period::query()->forClient($client->id)->orderByDesc('starts_on')->first();

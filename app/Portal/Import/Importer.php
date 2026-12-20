@@ -173,7 +173,11 @@ class Importer
                     continue;
                 }
 
-                $hash = sha1(json_encode($rec, JSON_UNESCAPED_UNICODE));
+                if (isset($rec['source_region'])) {
+                    $rec['source_region'] = mb_substr(trim((string) $rec['source_region']), 0, 80);
+                }
+                // The source region (V5.1) is not part of a line's identity: lines imported before it existed keep matching.
+                $hash = sha1(json_encode(array_diff_key($rec, ['source_region' => true]), JSON_UNESCAPED_UNICODE));
                 if ($batch->type === 'consumption' && $policyMonths) {
                     $mi = InsuranceMonths::indexFor($policyMonths, $rec['claim_date']);
                     if ($monthBased && $mi === null) {

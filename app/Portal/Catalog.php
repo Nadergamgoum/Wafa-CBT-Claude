@@ -161,7 +161,7 @@ class Catalog
             ->selectRaw("$col as v, COUNT(*) as n")->groupBy($col)->get();
         match ($kind) {
             'plan' => [$add($claims('plan'), 0), $add($members('plan'), 1)],
-            'region' => $add($members('branch'), 1),
+            'region' => [$add($members('branch'), 1), $add($claims('source_region'), 0)],
             'service' => $add($claims('sub_category'), 0),
         };
 
@@ -302,10 +302,22 @@ class Catalog
             $this->linkBy($cid, $current, 'staff_no', 'staff');
             $this->linkBy($cid, $history, 'member_no', 'history');
             $this->linkBy($cid, $history, 'staff_no', 'history');
-            // (4) A line without its own match inherits the region of its verified family, only when every member-matched
+            // (4) V5.1: a line still without a region takes the region / branch written on that same line of the insurer
+            // file (approved mappings only). It is the line's own value, never inferred from names or other people.
+            $byRaw = [];
+            foreach (Claim::query()->where('client_id', $cid)->whereNull('region')->whereNotNull('source_region')->distinct()->pluck('source_region') as $raw) {
+                if ($r = $this->canonical('region', $raw, $regions)) {
+                    $byRaw[$r][] = $raw;
+                }
+            }
+            foreach ($byRaw as $region => $raws) {
+                Claim::query()->where('client_id', $cid)->whereNull('region')->whereIn('source_region', $raws)
+                    ->update(['region' => $region, 'region_source' => 'file']);
+            }
+            // (5) A line without its own match inherits the region of its verified family, only when every member-matched
             // line of that family carries one and the same region (never a guess between regions).
             if (($this->client->catalog['region_via_family'] ?? false) && $this->client->familyEnabled()) {
-                $fam = Claim::query()->where('client_id', $cid)->whereIn('region_source', ['member', 'staff', 'history'])->whereNotNull('family_key')->toBase()
+                $fam = Claim::query()->where('client_id', $cid)->whereIn('region_source', ['member', 'staff', 'history', 'file'])->whereNotNull('family_key')->toBase()
                     ->selectRaw('family_key, MIN(region) as r, COUNT(DISTINCT region) as d')->groupBy('family_key')->get()
                     ->filter(fn ($f) => (int) $f->d === 1)->groupBy('r');
                 foreach ($fam as $region => $rows) {
@@ -365,6 +377,30 @@ class Catalog
                     ->update(['region' => $region, 'region_source' => $source]);
             }
         }
+    }
+
+    /**
+     * Approves an owner-confirmed mapping of one observed raw value to a canonical value (e.g. a plan name variant to
+     * Plan B). The raw value stays as written in the data; only the mapping row changes (derived columns follow on the
+     * next rebuild). Returns false for an unknown canonical value or a value never observed.
+     */
+    public function approve(string $kind, string $canonical, string $raw): bool
+    {
+        $valid = match ($kind) {
+            'plan' => array_column($this->plans(), 'code'), 'region' => $this->regions(), 'service' => $this->serviceGroups(), default => [],
+        };
+        if (! in_array($canonical, $valid, true)) {
+            return false;
+        }
+        $this->sync();
+        $m = ValueMapping::query()->where('client_id', $this->client->id)->where('kind', $kind)->where('source_key', mb_substr(self::key($raw), 0, 190))->first();
+        if (! $m) {
+            return false;
+        }
+        $m->forceFill(['canonical' => $canonical, 'status' => 'approved', 'origin' => 'release', 'approved_at' => now(),
+            'notes' => 'Owner-confirmed mapping'])->save();
+
+        return true;
     }
 
     /**
@@ -443,6 +479,7 @@ class Catalog
                 'region_member' => $claims()->where('region_source', 'member')->count(),
                 'region_staff' => $claims()->where('region_source', 'staff')->count(),
                 'region_history' => $claims()->where('region_source', 'history')->count(),
+                'region_file' => $claims()->where('region_source', 'file')->count(),
                 'region_family' => $claims()->where('region_source', 'family')->count(),
                 'region_unlinked' => $claims()->whereNull('region')->count(),
                 'amount' => $amount($claims()),

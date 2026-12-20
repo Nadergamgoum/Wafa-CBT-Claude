@@ -14,6 +14,7 @@ use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\TrackController;
+use App\Http\Middleware\PortalRequestsLive;
 use Illuminate\Support\Facades\Route;
 
 Route::get('sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
@@ -50,16 +51,19 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
         Route::get('employees', [Portal::class, 'employees'])->name('employees');
         // V5: service requests (cards, drafts, tracking, two-way messages, private documents).
         Route::get('requests', [PortalRequests::class, 'hub'])->name('requests.index');
-        Route::get('requests/mine', [PortalRequests::class, 'index'])->name('requests.mine');
-        Route::get('requests/new/{type}', [PortalRequests::class, 'create'])->where('type', '[a-z_]+')->name('requests.create');
-        Route::post('requests/new/{type}', [PortalRequests::class, 'store'])->where('type', '[a-z_]+')->middleware('throttle:portal-requests')->name('requests.store');
-        Route::get('requests/{reference}', [PortalRequests::class, 'show'])->name('requests.show');
-        Route::post('requests/{reference}', [PortalRequests::class, 'update'])->middleware('throttle:portal-requests')->name('requests.update');
-        Route::post('requests/{reference}/reply', [PortalRequests::class, 'reply'])->middleware('throttle:portal-requests')->name('requests.reply');
-        Route::post('requests/{reference}/cancel', [PortalRequests::class, 'cancel'])->name('requests.cancel');
-        Route::get('requests/{reference}/files/{file}', [PortalRequests::class, 'file'])->whereNumber('file')->name('requests.file');
-        Route::get('notifications', [PortalRequests::class, 'notifications'])->name('notifications');
-        Route::post('notifications/read', [PortalRequests::class, 'readAll'])->name('notifications.read');
+        // V5.1: everything below is refused on the server until WAFA Admin switches client service requests on.
+        Route::middleware(PortalRequestsLive::class)->group(function () {
+            Route::get('requests/mine', [PortalRequests::class, 'index'])->name('requests.mine');
+            Route::get('requests/new/{type}', [PortalRequests::class, 'create'])->where('type', '[a-z_]+')->name('requests.create');
+            Route::post('requests/new/{type}', [PortalRequests::class, 'store'])->where('type', '[a-z_]+')->middleware('throttle:portal-requests')->name('requests.store');
+            Route::get('requests/{reference}', [PortalRequests::class, 'show'])->name('requests.show');
+            Route::post('requests/{reference}', [PortalRequests::class, 'update'])->middleware('throttle:portal-requests')->name('requests.update');
+            Route::post('requests/{reference}/reply', [PortalRequests::class, 'reply'])->middleware('throttle:portal-requests')->name('requests.reply');
+            Route::post('requests/{reference}/cancel', [PortalRequests::class, 'cancel'])->name('requests.cancel');
+            Route::get('requests/{reference}/files/{file}', [PortalRequests::class, 'file'])->whereNumber('file')->name('requests.file');
+            Route::get('notifications', [PortalRequests::class, 'notifications'])->name('notifications');
+            Route::post('notifications/read', [PortalRequests::class, 'readAll'])->name('notifications.read');
+        });
         // V5: My profile & security; Client Administrators manage their organisation's portal users.
         Route::get('account', [PortalAccount::class, 'show'])->name('account');
         Route::post('account/profile', [PortalAccount::class, 'profile'])->name('account.profile');
@@ -69,7 +73,7 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
         Route::post('account/users', [PortalAccount::class, 'invite'])->middleware('throttle:portal-requests')->name('account.users.invite');
         Route::post('account/users/{id}', [PortalAccount::class, 'toggle'])->whereNumber('id')->name('account.users.toggle');
         Route::prefix('api')->name('api.')->middleware('throttle:portal-api')->group(function () {
-            Route::post('request-members', [PortalRequests::class, 'memberSearch'])->name('request.members');
+            Route::post('request-members', [PortalRequests::class, 'memberSearch'])->middleware(PortalRequestsLive::class)->name('request.members');
             // POST (CSRF-protected): filter values, names and numbers never appear in URLs or access logs.
             Route::post('overview', [Portal::class, 'overview'])->name('overview');
             Route::post('summary', [Portal::class, 'summary'])->name('summary');

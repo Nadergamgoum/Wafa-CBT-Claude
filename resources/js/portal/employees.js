@@ -2,7 +2,7 @@
 // principal + dependants as cards (individual and family totals, service and provider splits). Claim records are
 // never preloaded: they load only when the user asks for one member's claims. Employment / membership status is never
 // shown (the API never returns it).
-import { cfg, $, $$, post, esc, money, money2, nf, pct, v, t, initials, date, debounce, showState } from './core';
+import { cfg, $, $$, post, esc, money, money2, nf, pct, v, t, initials, date, debounce, showState, estNote, estMark } from './core';
 
 export default function employees() {
     const E = cfg.i18n.emp;
@@ -30,6 +30,7 @@ export default function employees() {
     const ids = (p) => [p.member_no ? `<span dir="ltr">${esc(p.member_no)}</span>` : '', p.staff_no ? `<span dir="ltr">${esc(p.staff_no)}</span>` : ''].filter(Boolean).join(' · ');
 
     // ------------------------------------------------------------------ search
+    let autoOpen = false; // set when arriving from Active Members → "View consumption"
     const run = debounce(async () => {
         const q = input.value.trim();
         clear.hidden = !q;
@@ -45,9 +46,14 @@ export default function employees() {
                         <span class="pt-pcard__amt">${esc(money(p.total))}</span><small>${nf.format(p.paid_lines)} ${esc(cfg.i18n.exec.transactions)}</small></span>
                 </button>`).join('') : `<div class="pt-empty pt-empty--sm"><p>${esc(cfg.i18n.search_none)}</p></div>`;
             $$('[data-ref]', list).forEach((b) => b.addEventListener('click', () => openPerson(r.items[Number(b.dataset.ref)].ref)));
+            if (autoOpen && r.items.length === 1) openPerson(r.items[0].ref);
+            autoOpen = false;
         } catch (e) { if (e.name !== 'AbortError') err(list, run); }
     }, 280);
     input.addEventListener('input', run);
+    let pre = null;
+    try { pre = sessionStorage.getItem('pt-emp-q'); sessionStorage.removeItem('pt-emp-q'); } catch { pre = null; }
+    if (pre) { input.value = pre; autoOpen = true; run(); }
     clear.addEventListener('click', () => { input.value = ''; clear.hidden = true; view('start'); input.focus(); });
     $('[data-emp-back]').addEventListener('click', () => { view(lastView); (lastView === 'results' ? list : start).scrollIntoView({ block: 'start', behavior: 'smooth' }); });
 
@@ -78,7 +84,8 @@ export default function employees() {
         const sub = p ? '' : (f.principal_name ? E.principal_resolved : E.principal_unnamed);
         return `<header class="pt-famhead"><div><h2>${esc(familyTitle(f))}</h2>
                 <p>${esc(E.members)}: ${nf.format(f.size)}${sub ? ` · ${esc(sub)}` : ''} · ${esc(t(E.family_ref, { ref: f.reference }))}</p></div>
-                <div class="pt-famhead__total"><strong>${esc(money2(f.total))}</strong><span>${esc(E.family_total)} · ${nf.format(f.paid_lines)} ${esc(cfg.i18n.exec.transactions)}</span></div></header>
+                <div class="pt-famhead__total"><strong>${esc(money2(f.total))}${estMark(f.estimated)}</strong><span>${esc(E.family_total)} · ${nf.format(f.paid_lines)} ${esc(cfg.i18n.exec.transactions)}</span></div></header>
+            ${estNote('family', f.estimated)}
             <div class="pt-members">${f.members.map((m) => memberCard(m, f, focusRef)).join('')}</div>
             ${f.combined && f.combined.sub_category && f.combined.sub_category.length ? `<section class="pt-card" style="margin-top:1rem"><header class="pt-card__head"><div><h2>${esc(E.family_total)} · ${esc(E.service_split)}</h2></div></header>${mini(f.combined.sub_category)}</section>` : ''}`;
     };
@@ -90,7 +97,8 @@ export default function employees() {
             role: String(pr.relation || '').toUpperCase() === 'PRINCIPAL' ? 'principal' : 'dependent' };
         if (r.family) return renderFamily(r.family, ref);
         return `<header class="pt-famhead"><div><h2>${esc(pr.name || '—')}</h2><p>${esc(E.not_linked)}</p></div>
-                <div class="pt-famhead__total"><strong>${esc(money2(self.total))}</strong><span>${esc(E.individual)}</span></div></header>
+                <div class="pt-famhead__total"><strong>${esc(money2(self.total))}${estMark(k.estimated)}</strong><span>${esc(E.individual)}</span></div></header>
+            ${estNote('person', k.estimated)}
             <div class="pt-members">${memberCard(self, { total: self.total }, ref)}</div>`;
     };
     const bindClaims = () => {

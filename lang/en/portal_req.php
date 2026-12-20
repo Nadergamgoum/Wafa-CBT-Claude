@@ -169,4 +169,14 @@ return [
         'count' => 'Up to :n files per submission.',
     ],
     'off' => 'Service requests are not enabled for your role.',
+    // V5.1: shown while WAFA has not opened online service requests yet.
+    'soon' => [
+        'badge' => 'Coming soon',
+        'title' => 'Online service requests are coming soon',
+        'intro' => 'You will soon be able to submit and track these requests with WAFA from this page. Online submission is not available yet, so no request is created or received here.',
+        'button' => 'Coming soon',
+        'redirect' => 'Online service requests are coming soon. This page is not available yet.',
+        'dash' => 'Membership changes and insurance claims will be available online here soon.',
+        'open' => 'View services',
+    ],
 ];

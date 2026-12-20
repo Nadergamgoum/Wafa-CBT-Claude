@@ -68,6 +68,8 @@ class ClientPortalV5Test extends TestCase
         $this->client->forceFill(['member_level_access' => true, 'family_link' => 'staff_suffix'])->save();
         $this->batch = $this->batchFor($this->client, $this->policy);
         $this->members = $this->batchFor($this->client, $this->policy, 'members');
+        // V5.1: service requests are off ("Coming soon") until WAFA Admin opens them; these V5 tests cover them opened.
+        Setting::put(RequestTypes::FEATURES, ['requests_enabled' => true]);
     }
 
     /** @return array{0: Client, 1: Period} */

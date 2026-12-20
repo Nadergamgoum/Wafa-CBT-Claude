@@ -39,6 +39,10 @@ class RequestController extends Controller
     public function hub(Request $request)
     {
         $user = $this->user($request);
+        if (! RequestTypes::live()) {
+            // V5.1: the cards are shown as "Coming soon"; nothing can be started, saved or sent.
+            return view('portal.requests.soon', ['user' => $user, 'client' => $user->client, 'types' => RequestTypes::enabled($user->client)]);
+        }
 
         return view('portal.requests.hub', ['user' => $user, 'client' => $user->client, 'types' => RequestTypes::enabled($user->client),
             'summary' => RequestService::summary($user)]);

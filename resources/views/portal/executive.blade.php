@@ -15,6 +15,7 @@
             <strong class="pt-hero__value" data-x="total"><span class="pt-skel pt-skel--xl"></span></strong>
             <span class="pt-hero__exact" data-x="total_exact">&nbsp;</span>
         </div>
+        <div class="pt-hero__est" data-est hidden></div>
         <ul class="pt-hero__report" aria-label="{{ __('portal.reporting.period') }}">
             <li><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM5 8V6h14v2H5z"/></svg>
                 <span>{{ __('portal.coverage_through', ['date' => $coverage['data_through_label'] ?? __('portal.not_published')]) }}</span><span class="pt-hero__months" data-x="months_span"></span></li>
@@ -64,7 +65,14 @@
 </section>
 
 @if ($user->may('requests'))
+    @if (\App\Portal\Requests\RequestTypes::live())
     @include('portal.requests.partials.dash', ['summary' => \App\Portal\Requests\RequestService::summary($user), 'types' => \App\Portal\Requests\RequestTypes::enabled($client)])
+    @else
+    <section class="pt-card pt-reqsoon" aria-labelledby="reqsoon-h">
+        <div><h2 id="reqsoon-h">{{ __('portal.dash_req.title') }} <span class="pt-soon">{{ __('portal.req.soon.badge') }}</span></h2><p>{{ __('portal.req.soon.dash') }}</p></div>
+        <a class="pt-btn pt-btn--soft" href="{{ route('client.requests.index') }}">{{ __('portal.req.soon.open') }}</a>
+    </section>
+    @endif
 @endif
 
 <section class="pt-insights" aria-label="{{ __('portal.exec.insights') }}">
@@ -84,11 +92,7 @@
     </article>
 
     @if ($fa->allows('consumption', 'sub_category', 'visible'))
-    <article class="pt-card pt-span-7">
-        <header class="pt-card__head"><div><h2>{{ __('portal.exec.services') }}</h2><p>{{ __('portal.exec.services_sub') }}</p></div></header>
-        <div class="pt-rank" data-rank="services"></div>
-    </article>
-    <article class="pt-card pt-span-5">
+    <article class="pt-card pt-span-6">
         <header class="pt-card__head"><div><h2>{{ __('portal.exec.mix') }}</h2><p>{{ __('portal.exec.mix_sub') }}</p></div></header>
         <div class="pt-mix">
             <div class="pt-chart pt-chart--donut"><canvas data-chart="mix" role="img" aria-label="{{ __('portal.exec.mix') }}"></canvas><div class="pt-donut-center" data-donut-center="mix"></div></div>
@@ -96,47 +100,13 @@
         </div>
     </article>
     @endif
-
-    @if ($fa->allows('consumption', 'provider', 'visible'))
-    <article class="pt-card pt-span-7">
-        <header class="pt-card__head"><div><h2>{{ __('portal.exec.providers') }}</h2><p>{{ __('portal.exec.providers_sub') }}</p></div></header>
-        <div class="pt-chart pt-chart--h360"><canvas data-chart="providers" role="img" aria-label="{{ __('portal.exec.providers') }}"></canvas></div>
-    </article>
-    <article class="pt-card pt-span-5">
-        <header class="pt-card__head"><div><h2>{{ __('portal.exec.concentration') }}</h2><p>{{ __('portal.exec.concentration_sub') }}</p></div></header>
-        <dl class="pt-stats4" data-conc></dl>
-        <div class="pt-chart pt-chart--h200"><canvas data-chart="pareto" role="img" aria-label="{{ __('portal.exec.concentration') }}"></canvas></div>
-    </article>
-    @endif
-
-    @if ($fa->allows('consumption', 'plan', 'visible'))
-    <article class="pt-card pt-span-6">
-        <header class="pt-card__head"><div><h2>{{ __('portal.exec.plans') }}</h2><p>{{ __('portal.exec.plans_sub') }}</p></div></header>
-        <div class="pt-chart pt-chart--h260"><canvas data-chart="plans" role="img" aria-label="{{ __('portal.exec.plans') }}"></canvas></div>
-    </article>
-    @endif
-    @if ($fa->allows('consumption', 'region', 'visible'))
-    <article class="pt-card pt-span-6">
-        <header class="pt-card__head"><div><h2>{{ __('portal.exec.regions') }}</h2><p>{{ __('portal.exec.regions_sub') }}</p></div></header>
-        <div class="pt-chart pt-chart--h260"><canvas data-chart="regions" role="img" aria-label="{{ __('portal.exec.regions') }}"></canvas></div>
-        <p class="pt-note" data-note="regions" hidden></p>
-    </article>
-    @endif
     @if ($fa->allows('consumption', 'relation', 'visible'))
-    <article class="pt-card pt-span-5">
+    <article class="pt-card pt-span-6">
         <header class="pt-card__head"><div><h2>{{ __('portal.exec.relation') }}</h2><p>{{ __('portal.exec.relation_sub') }}</p></div></header>
         <div class="pt-mix">
             <div class="pt-chart pt-chart--donut"><canvas data-chart="relation" role="img" aria-label="{{ __('portal.exec.relation') }}"></canvas><div class="pt-donut-center" data-donut-center="relation"></div></div>
             <div class="pt-mix__legend" data-relation-legend></div>
         </div>
-    </article>
-    @endif
-
-    @if ($fa->allows('consumption', 'diagnosis', 'visible'))
-    <article class="pt-card pt-span-7">
-        <header class="pt-card__head"><div><h2>{{ __('portal.exec.diagnoses') }}</h2><p>{{ __('portal.exec.diagnoses_sub') }}</p></div></header>
-        <div class="pt-rank pt-rank--compact" data-rank="diagnoses"></div>
-        <p class="pt-note" data-note="diagnoses" hidden></p>
     </article>
     @endif
     <article class="pt-card pt-span-4">
@@ -147,6 +117,14 @@
         <header class="pt-card__head"><div><h2>{{ __('portal.exec.bands') }}</h2><p>{{ __('portal.exec.bands_sub') }}</p></div></header>
         <div class="pt-chart pt-chart--h260"><canvas data-chart="bands" role="img" aria-label="{{ __('portal.exec.bands') }}"></canvas></div>
     </article>
+    {{-- V5.1: one place per report. Detailed breakdowns are in Consumption Analysis; people in Employees & Families. --}}
+    <nav class="pt-card pt-span-12 pt-explore" aria-label="{{ __('portal.exec.explore') }}">
+        <div><h2>{{ __('portal.exec.explore') }}</h2><p>{{ __('portal.exec.explore_sub') }}</p></div>
+        <div class="pt-explore__links">
+            <a class="pt-btn pt-btn--soft" href="{{ route('client.analysis') }}">@include('portal.partials.icon', ['name' => 'analysis', 'size' => 18]){{ __('portal.nav5.analysis') }}</a>
+            @if ($user->may('member_identity'))<a class="pt-btn pt-btn--soft" href="{{ route('client.employees') }}">@include('portal.partials.icon', ['name' => 'employees', 'size' => 18]){{ __('portal.nav5.employees') }}</a>@endif
+        </div>
+    </nav>
 </section>
 <p class="pt-defs">{{ __('portal.exec.definitions', ['cur' => $client->currency ?: 'EGP']) }}</p>
 </div>

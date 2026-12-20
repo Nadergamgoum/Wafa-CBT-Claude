@@ -73,7 +73,7 @@ class RequestService
     /** Creates or updates a draft and optionally submits it. $files: [[UploadedFile, label]]. */
     public static function save(ClientUser $user, string $type, array $data, array $files, bool $submit, ?ServiceRequest $request = null): ServiceRequest
     {
-        abort_unless($user->may('requests'), 403);
+        abort_unless($user->may('requests') && RequestTypes::live(), 403);
         abort_unless(RequestTypes::exists($type) && in_array($type, RequestTypes::enabled($user->client), true), 404);
         if ($request && (! $request->canClientEdit() || (int) $request->submitted_by !== (int) $user->id)) {
             throw new RuntimeException('portal.req.errors.not_editable');
@@ -219,6 +219,7 @@ class RequestService
 
     public static function cancel(ServiceRequest $r, ClientUser $user, ?string $reason): void
     {
+        abort_unless(RequestTypes::live(), 403);
         if (! $r->canClientCancel() || (int) $r->submitted_by !== (int) $user->id && ! $user->may('requests_all')) {
             throw new RuntimeException('portal.req.errors.not_cancellable');
         }
@@ -236,6 +237,7 @@ class RequestService
     /** Client follow-up message and/or documents. While WAFA awaits information, a response moves the request back to review. */
     public static function clientReply(ServiceRequest $r, ClientUser $user, ?string $body, array $files): void
     {
+        abort_unless(RequestTypes::live(), 403);
         if (! $r->canClientReply()) {
             throw new RuntimeException('portal.req.errors.closed');
         }
@@ -403,7 +405,7 @@ class RequestService
 
     public static function summary(ClientUser $user): array
     {
-        if (! $user->may('requests')) {
+        if (! $user->may('requests') || ! RequestTypes::live()) {
             return [];
         }
         $q = fn () => ServiceRequest::query()->visibleTo($user);

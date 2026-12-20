@@ -35,10 +35,8 @@
         @endforeach
     </div>
     <div class="pt-filters__foot">
-        <div class="pt-seg" data-mviews role="group" hidden>
-            <button type="button" data-mview="family" aria-pressed="false">{{ __('portal.members_view5.family') }}</button>
-            <button type="button" class="is-on" data-mview="list" aria-pressed="true">{{ __('portal.members_view5.list') }}</button>
-        </div>
+        {{-- V5.1: one flat directory (no nested family tables); family consumption is in Employees & Families. --}}
+        <span></span>
         <button type="button" class="pt-btn pt-btn--ghost pt-btn--sm" data-mreset>{{ __('portal.reset') }}</button>
     </div>
 </section>

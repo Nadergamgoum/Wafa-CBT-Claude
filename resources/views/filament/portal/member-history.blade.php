@@ -69,7 +69,7 @@
                 <div><h3 style="font-weight:600;margin-bottom:.4rem">Region linkage of claim lines</h3>
                     <table><thead><tr><th>Source</th><th class="r">Lines</th><th class="r">Amount</th></tr></thead><tbody>
                         @foreach ($c['regions'] as $r)
-                            <tr><td>{{ ['member' => 'Membership no. (current list)', 'staff' => 'Staff no. (current list)', 'history' => 'Historical list', 'family' => 'Verified family', 'none' => 'Unlinked'][$r['source']] ?? $r['source'] }}</td>
+                            <tr><td>{{ ['member' => 'Membership no. (current list)', 'staff' => 'Staff no. (current list)', 'history' => 'Historical list', 'file' => 'Region written on the claim line', 'family' => 'Verified family', 'none' => 'Unlinked'][$r['source']] ?? $r['source'] }}</td>
                                 <td class="r mono">{{ number_format($r['lines']) }}</td><td class="r mono">{{ number_format($r['total'], 2) }}</td></tr>
                         @endforeach
                     </tbody></table></div>

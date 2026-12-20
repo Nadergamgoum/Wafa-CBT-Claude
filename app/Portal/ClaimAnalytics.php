@@ -43,6 +43,9 @@ class ClaimAnalytics
     /** Cost bands (EGP per paid transaction) for the concentration chart. */
     public const BANDS = [[0.01, 100], [100, 500], [500, 1000], [1000, 5000], [5000, 20000], [20000, null]];
 
+    /** Lines of the selection whose final amount includes an estimated addition (prepared Offline split or estimate row). */
+    public const ESTIMATED = 'SUM(CASE WHEN COALESCE(amount_offline, 0) > 0 OR is_estimate = 1 THEN 1 ELSE 0 END)';
+
     public function __construct(protected ClaimFilters $filters) {}
 
     protected function base(): Builder
@@ -69,7 +72,7 @@ class ClaimAnalytics
     public function totals(?Builder $q = null): array
     {
         $row = ($q ?? $this->base())->toBase()->selectRaw('COALESCE(SUM(amount),0) as total, '.self::LINES.' as line_count, '.self::PAID.' as paid, '.self::ZERO.' as zero, '
-            .self::CLAIMANTS.' as claimants, COUNT(DISTINCT staff_no) as employees, MIN(claim_date) as first_date, MAX(claim_date) as last_date')->first();
+            .self::CLAIMANTS.' as claimants, COUNT(DISTINCT staff_no) as employees, MIN(claim_date) as first_date, MAX(claim_date) as last_date, '.self::ESTIMATED.' as est')->first();
         $total = (float) $row->total;
         $paid = (int) $row->paid;
         $claimants = (int) $row->claimants;
@@ -80,6 +83,8 @@ class ClaimAnalytics
             'avg_line' => $paid ? round($total / $paid, 2) : 0, 'avg_member' => $claimants ? round($total / $claimants, 2) : 0,
             'first_date' => $row->first_date ? substr((string) $row->first_date, 0, 10) : null,
             'last_date' => $row->last_date ? substr((string) $row->last_date, 0, 10) : null,
+            // V5.1: only whether the selection's totals include an estimated (Offline) addition, never how much or why.
+            'estimated' => (int) $row->est > 0,
         ];
     }
 

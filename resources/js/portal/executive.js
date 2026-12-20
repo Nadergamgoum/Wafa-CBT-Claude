@@ -1,7 +1,7 @@
 // Executive overview: one unfiltered request, curated KPIs, findings and charts. Nothing on this page filters on click.
 import {
     cfg, $, $$, C, PALETTE, rtl, nf, money, money2, compactMoney, compact, pct, t, v, esc, post, showState, errorState,
-    chart, gradient, barLabels, rankList, truncate,
+    chart, gradient, barLabels, rankList, truncate, estInto, estMark,
 } from './core';
 
 const X = cfg?.i18n.exec;
@@ -26,6 +26,9 @@ function render(r) {
     // Hero
     setText('[data-x="total"]', compactMoney(total));
     setText('[data-x="total_exact"]', money2(total));
+    estInto($('[data-est]'), 'company', k.estimated);
+    const hv = $('[data-x="total"]');
+    if (hv && k.estimated) hv.insertAdjacentHTML('beforeend', estMark(true));
     setText('[data-x="paid_lines"]', nf.format(k.paid_lines));
     setText('[data-x="claimants"]', nf.format(k.claimants));
     const m = r.monthly || [];
@@ -71,17 +74,8 @@ function render(r) {
     trend(m);
     compare(m);
     services(r);
-    providers(r);
-    hbars('plans', r.plans, r);
-    hbars('regions', r.regions, r);
-    if (r.regions?.coverage && r.regions.coverage.share < 99.95) {
-        const n = $('[data-note="regions"]');
-        if (n) { n.hidden = false; n.textContent = t(X.region_coverage, { pct: pct(r.regions.coverage.share) }); }
-    }
+    // V5.1: provider, plan, region and diagnosis breakdowns live in Consumption Analysis only (no duplicate reports).
     relation(r);
-    if ($('[data-rank="diagnoses"]')) {
-        rankList($('[data-rank="diagnoses"]'), r.diagnoses, { total, color: C.teal7, meta: (x) => `${nf.format(x.lines)} ${esc(X.transactions)}` });
-    }
     claimantConc(r.claimants);
     bands(r.bands);
 }
@@ -179,7 +173,6 @@ function services(r) {
     if (!b) return;
     const total = r.kpis.total || 1;
     const lines = r.kpis.paid_lines || 1;
-    rankList($('[data-rank="services"]'), b, { total, meta: (x) => `${nf.format(x.lines)} ${esc(X.transactions)} · ${esc(money(x.avg_line))} ${esc(X.avg_tx)}` });
     const items = [...b.items];
     if (b.other) items.push({ label: t(cfg.i18n.other, { n: b.other.groups }), total: b.other.total, lines: b.other.lines });
     chart('mix', {
@@ -195,53 +188,6 @@ function services(r) {
                 <span class="pt-mixrow__v"><b style="--w:${Math.min(100, cs).toFixed(1)}%;--c:${C.navy}"></b>${pct(cs)}</span>
                 <span class="pt-mixrow__v"><b style="--w:${Math.min(100, vs).toFixed(1)}%;--c:${C.teal}"></b>${pct(vs)}</span></div>`;
         }).join('');
-}
-
-function providers(r) {
-    const p = r.providers;
-    if (!p) return;
-    const items = p.items;
-    chart('providers', {
-        type: 'bar',
-        data: { labels: items.map((x) => truncate(x.label, window.innerWidth < 600 ? 18 : 34)),
-            datasets: [{ data: items.map((x) => x.total), backgroundColor: (c) => (c.dataIndex === 0 ? C.navy : c.dataIndex < 3 ? '#2B6F8E' : '#5E93AE'), borderRadius: 6, barThickness: 'flex', maxBarThickness: 22 }] },
-        options: {
-            indexAxis: 'y', layout: { padding: { right: rtl ? 0 : 64, left: rtl ? 64 : 0 } },
-            plugins: { barLabels: { format: (x) => compactMoney(x) },
-                tooltip: { callbacks: { title: (it) => items[it[0].dataIndex].label, label: (c) => ` ${money(c.raw)} · ${pct((c.raw / (r.kpis.total || 1)) * 100)}`, afterLabel: (c) => ` ${nf.format(items[c.dataIndex].lines)} ${X.transactions}` } } },
-            scales: { x: { display: false, reverse: rtl, beginAtZero: true }, y: { position: rtl ? 'right' : 'left', grid: { display: false }, border: { display: false }, ticks: { color: C.ink, font: { size: 11.5 } } } },
-        },
-        plugins: [barLabels],
-    });
-    const c = p.concentration;
-    $('[data-conc]').innerHTML = [[X.providers_count, nf.format(c.count)], [X.top1, pct(c.top1)], [X.top10, pct(c.top10)], [X.half, nf.format(c.half)]]
-        .map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
-    chart('pareto', {
-        type: 'line',
-        data: { labels: c.curve.map((x) => nf.format(x.n)), datasets: [{ data: c.curve.map((x) => x.share), borderColor: C.teal, borderWidth: 2.5, tension: 0.3, pointRadius: 3, pointBackgroundColor: '#fff', fill: true,
-            backgroundColor: (cx) => (cx.chart.chartArea ? gradient(cx.chart.ctx, cx.chart.chartArea, 'rgba(13,167,178,.25)', 'rgba(13,167,178,0)') : 'transparent') }] },
-        options: { plugins: { tooltip: { callbacks: { title: (it) => `${X.n_providers}: ${it[0].label}`, label: (cx) => ` ${X.cumulative}: ${pct(cx.raw)}` } } },
-            scales: { x: { reverse: rtl, grid: { display: false }, title: { display: true, text: X.n_providers, font: { size: 11 } } }, y: { min: 0, max: 100, position: rtl ? 'right' : 'left', ticks: { callback: (x) => `${x}%`, stepSize: 25 }, border: { display: false } } } },
-    });
-}
-
-// Horizontal bar card (canonical plans, canonical regions).
-function hbars(name, b, r) {
-    if (!$(`[data-chart="${name}"]`)) return;
-    if (!b || !b.items.length) { $(`[data-chart="${name}"]`).closest('.pt-card').hidden = true; return; }
-    const items = b.items;
-    chart(name, {
-        type: 'bar',
-        data: { labels: items.map((x) => truncate(v(x.label), 30)), datasets: [{ data: items.map((x) => x.total), backgroundColor: items.map((_, i) => PALETTE[i % PALETTE.length]), borderRadius: 8, maxBarThickness: 30 }] },
-        options: {
-            indexAxis: 'y', layout: { padding: { right: rtl ? 0 : 70, left: rtl ? 70 : 0 } },
-            plugins: { barLabels: { format: (x) => compactMoney(x) },
-                tooltip: { callbacks: { title: (it) => v(items[it[0].dataIndex].label), label: (c) => ` ${money(c.raw)} · ${pct((c.raw / (r.kpis.total || 1)) * 100)}`,
-                    afterLabel: (c) => { const x = items[c.dataIndex]; return [` ${nf.format(x.members)} ${cfg.i18n.col.members}`, ` ${money(x.members ? x.total / x.members : 0)} ${X.per_member}`]; } } } },
-            scales: { x: { display: false, reverse: rtl, beginAtZero: true }, y: { position: rtl ? 'right' : 'left', grid: { display: false }, border: { display: false }, ticks: { color: C.ink, font: { size: 12, weight: '600' } } } },
-        },
-        plugins: [barLabels],
-    });
 }
 
 function relation(r) {

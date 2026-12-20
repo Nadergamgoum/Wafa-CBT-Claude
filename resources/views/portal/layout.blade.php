@@ -30,8 +30,11 @@
     @yield('shell')
 @else
 @php
-    $unread = $user ? \App\Models\Portal\PortalNotification::query()->where('client_user_id', $user->id)->whereNull('read_at')->count() : 0;
-    $awaiting = $user?->may('requests') ? \App\Models\Portal\ServiceRequest::query()->visibleTo($user)->where('status', 'info_required')->count() : 0;
+    // V5.1: until WAFA Admin opens service requests, the Services entry carries a "Coming soon" tag and nothing that
+    // implies requests are being processed (no My Requests, no notification bell, no counts) is shown.
+    $reqLive = \App\Portal\Requests\RequestTypes::live();
+    $unread = $user && $reqLive ? \App\Models\Portal\PortalNotification::query()->where('client_user_id', $user->id)->whereNull('read_at')->count() : 0;
+    $awaiting = $reqLive && $user?->may('requests') ? \App\Models\Portal\ServiceRequest::query()->visibleTo($user)->where('status', 'info_required')->count() : 0;
     $groups = [
         'insights' => array_filter([
             $user?->may('dashboard') ? ['client.dashboard', 'dashboard', null] : null,
@@ -42,11 +45,11 @@
             $user?->may('members') ? ['client.members', 'members', null] : null,
         ]),
         'services' => array_filter([
-            $user?->may('requests') ? ['client.requests.index', 'requests_new', null] : null,
-            $user?->may('requests') ? ['client.requests.mine', 'requests', $awaiting ?: null] : null,
+            $user?->may('requests') ? ['client.requests.index', 'requests_new', null, null, ! $reqLive] : null,
+            $reqLive && $user?->may('requests') ? ['client.requests.mine', 'requests', $awaiting ?: null] : null,
         ]),
         'account' => array_filter([
-            ['client.notifications', 'bell', $unread ?: null, 'notifications'],
+            $reqLive ? ['client.notifications', 'bell', $unread ?: null, 'notifications'] : null,
             ['client.account', 'account', null],
             $user?->may('users_manage') ? ['client.account.users', 'users', null] : null,
         ]),
@@ -74,10 +77,11 @@
                 <details class="pt-nav__group" open data-navgroup="{{ $g }}">
                     <summary class="pt-nav__heading"><span>{{ __('portal.nav_groups.'.$g) }}</span>@include('portal.partials.icon', ['name' => 'chevron', 'size' => 16, 'class' => 'pt-nav__chev'])</summary>
                     @foreach ($items as $it)
-                        @php [$route, $icon, $badge] = $it; $label = $it[3] ?? $icon; $on = $active($route); @endphp
+                        @php [$route, $icon, $badge] = $it; $label = $it[3] ?? $icon; $soon = $it[4] ?? false; $on = $active($route); @endphp
                         <a href="{{ route($route) }}" @class(['pt-nav__item', 'is-active' => $on]) @if($on) aria-current="page" @endif>
                             @include('portal.partials.icon', ['name' => $icon, 'size' => 20])
                             <span class="pt-nav__label">{{ __('portal.nav5.'.$label) }}</span>
+                            @if ($soon)<span class="pt-nav__soon">{{ __('portal.req.soon.badge') }}</span>@endif
                             @if ($badge)<span class="pt-nav__badge" aria-label="{{ $badge }}">{{ $badge > 99 ? '99+' : $badge }}</span>@endif
                         </a>
                     @endforeach
@@ -97,8 +101,10 @@
                 @endif
             </div>
             <div class="pt-top__tools">
+                @if ($reqLive)
                 <a class="pt-bell" href="{{ route('client.notifications') }}" aria-label="{{ __('portal.notif.title') }}{{ $unread ? ' · '.__('portal.notif.unread', ['n' => $unread]) : '' }}">
                     @include('portal.partials.icon', ['name' => 'bell', 'size' => 20])@if ($unread)<span class="pt-bell__n">{{ $unread > 9 ? '9+' : $unread }}</span>@endif</a>
+                @endif
                 <a class="pt-chipbtn" href="{{ route('client.locale', $rtl ? 'en' : 'ar') }}" lang="{{ $rtl ? 'en' : 'ar' }}" aria-label="{{ __('portal.language') }}"><span class="pt-long">{{ __('portal.language') }}</span><span class="pt-short" aria-hidden="true">{{ $rtl ? 'EN' : 'ع' }}</span></a>
                 <a class="pt-user" href="{{ route('client.account') }}" title="{{ $user?->name }}"><span class="pt-user__avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user?->name ?? '?', 0, 1)) }}</span><span class="pt-user__name">{{ $user?->name }}</span></a>
                 <form method="post" action="{{ route('client.logout') }}">@csrf<button class="pt-chipbtn pt-chipbtn--ghost" type="submit" aria-label="{{ __('portal.sign_out') }}"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M10 17v-2h4V9h-4V7l-5 5 5 5zm9-14H12v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span class="pt-long">{{ __('portal.sign_out') }}</span></button></form>

@@ -2,7 +2,7 @@
 // employee search, person and family views. Individual claim records load only after a person is deliberately selected.
 import {
     cfg, $, $$, C, nf, money, money2, compactMoney, pct, date, t, v, esc, post, get, showState, errorState,
-    rankList, kpiCards, monthlyChart, debounce, initials,
+    rankList, kpiCards, monthlyChart, debounce, initials, estInto,
 } from './core';
 
 const A = cfg?.i18n.an;
@@ -159,6 +159,7 @@ export default function analysis() {
             { label: A.kpi.claimants, value: nf.format(k.claimants) },
             { label: A.kpi.avg_member, value: money(k.avg_member) },
         ]);
+        estInto($('[data-agg] [data-est]'), 'company', k.estimated);
         monthlyChart('a-monthly', r.monthly, { barLabel: A.kpi.total, lineLabel: A.kpi.paid_lines });
         ['sub_category', 'provider', 'plan', 'region', 'diagnosis'].forEach((c) => {
             const el = $(`[data-arank="${c}"]`);

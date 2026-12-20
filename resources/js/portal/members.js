@@ -69,7 +69,16 @@ export default function members() {
                     $$(`[data-dep="${b.dataset.exp}"]`, tb).forEach((tr) => { tr.hidden = !open; });
                 }));
             } else {
-                tb.innerHTML = r.data.map((m) => `<tr>${cols.map((c) => cell(c, m)).join('')}</tr>`).join('');
+                const vc = cfg.employeesUrl;
+                if (vc) head.insertAdjacentHTML('beforeend', `<th><span class="pt-sr">${esc(cfg.i18n.view_consumption)}</span></th>`);
+                tb.innerHTML = r.data.map((m) => {
+                    const id = m.member_no || m.staff_no || '';
+                    return `<tr>${cols.map((c) => cell(c, m)).join('')}${vc ? `<td class="nowrap">${id ? `<button type="button" class="pt-btn pt-btn--soft pt-btn--sm" data-vc="${esc(id)}">${esc(cfg.i18n.view_consumption)}</button>` : ''}</td>` : ''}</tr>`;
+                }).join('');
+                $$('[data-vc]', tb).forEach((b) => b.addEventListener('click', () => {
+                    try { sessionStorage.setItem('pt-emp-q', b.dataset.vc); } catch { /* storage blocked: open the page without a pre-filled search */ }
+                    window.location.href = vc;
+                }));
             }
             const note = $('[data-munlinked]');
             if (note) { note.hidden = !(fam && r.unlinked); note.textContent = fam && r.unlinked ? t(cfg.i18n.unlinked, { n: nf.format(r.unlinked) }) : ''; }

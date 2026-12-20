@@ -7,11 +7,14 @@
         'claimLines' => $user->may('claim_lines') && $user->may('member_identity'),
         'family' => $user->may('member_identity') && $client->familyEnabled(),
         'analysisUrl' => route('client.analysis'),
+        // V5.1: Active Members → "View consumption" opens the authorised Employees & Families view (identifier handed
+        // over in sessionStorage, never in the URL).
+        'employeesUrl' => $user->may('dashboard') && $user->may('member_identity') ? route('client.employees') : null,
         'endpoints' => ['overview' => route('client.api.overview'), 'summary' => route('client.api.summary'), 'options' => route('client.api.options'),
             'lookup' => route('client.api.lookup'), 'people' => route('client.api.people'), 'person' => route('client.api.person'),
             'claims' => route('client.api.person.claims'), 'families' => route('client.api.families'), 'family' => route('client.api.family'),
             'members' => route('client.api.members'), 'export' => route('client.members.export')],
-        'i18n' => ['exec' => __('portal.exec'), 'an' => __('portal.an'), 'f' => __('portal.f'), 'col' => __('portal.col'),
+        'i18n' => ['est' => __('portal.est'), 'view_consumption' => __('portal.view_consumption'), 'exec' => __('portal.exec'), 'an' => __('portal.an'), 'f' => __('portal.f'), 'col' => __('portal.col'),
             'v' => __('portal.v'), 'sort' => __('portal.sort'), 'member_cols' => __('portal.member_cols'),
             'loading' => __('portal.loading'), 'error' => __('portal.error'), 'retry' => __('portal.retry'), 'empty' => __('portal.empty'),
             'any' => __('portal.any'), 'prev' => __('portal.prev'), 'next' => __('portal.next'), 'page_of' => __('portal.page_of'),

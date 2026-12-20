@@ -29,7 +29,7 @@ class ListValueMappings extends ListRecords
                     $s === null
                         ? Notification::make()->warning()->title('This client has no catalog yet (edit the client → Catalog).')->send()
                         : Notification::make()->success()->title('Rebuilt. Plan mapped: '.number_format($s['claims']['plan_mapped']).' / '.number_format($s['claims']['lines'])
-                            .' lines; region linked: '.number_format($s['claims']['region_member'] + $s['claims']['region_family']).' lines; needing review: '
+                            .' lines; region linked: '.number_format($s['claims']['lines'] - $s['claims']['region_unlinked']).' lines; needing review: '
                             .array_sum($s['review']).' value(s).')->persistent()->send();
                 }),
         ];

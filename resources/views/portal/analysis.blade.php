@@ -9,9 +9,8 @@
 @include('portal.partials.nodata')
 <div data-hasdata @unless($coverage['has_data']) hidden @endunless>
 @if ($identity)
-    @include('portal.partials.person-search')
-@else
-    <p class="pt-note pt-note--card">{{ __('portal.an.search_off') }}</p>
+    {{-- V5.1: employee and family look-ups live in Employees & Families only. --}}
+    <a class="pt-crosslink" href="{{ route('client.employees') }}">@include('portal.partials.icon', ['name' => 'employees', 'size' => 20])<span><strong>{{ __('portal.an.people_link') }}</strong><small>{{ __('portal.an.people_link_sub') }}</small></span><span aria-hidden="true">{{ app()->getLocale() === 'ar' ? '←' : '→' }}</span></a>
 @endif
 @include('portal.partials.filters')
 <div class="pt-state" data-state hidden></div>
@@ -19,6 +18,7 @@
 <section class="pt-agg" data-agg>
     <header class="pt-subhead"><h2>{{ __('portal.an.aggregated') }}</h2><p>{{ __('portal.an.aggregated_sub') }}</p></header>
     <div class="pt-kpis pt-kpis--5" data-agg-kpis></div>
+    <div data-est hidden></div>
     <div class="pt-grid">
         <article class="pt-card pt-span-12"><header class="pt-card__head"><div><h2>{{ __('portal.an.charts.monthly') }}</h2></div></header>
             <div class="pt-chart pt-chart--h260"><canvas data-chart="a-monthly" role="img" aria-label="{{ __('portal.an.charts.monthly') }}"></canvas></div></article>
@@ -27,17 +27,7 @@
                 <div class="pt-rank pt-rank--compact" data-arank="{{ $k }}"></div><p class="pt-note" data-anote="{{ $k }}" hidden></p></article>
         @endforeach
     </div>
-    @if ($identity && $client->familyEnabled())
-    <section class="pt-card pt-card--flush" data-families>
-        <header class="pt-card__head"><div><h2>{{ __('portal.an.families') }}</h2><p>{{ __('portal.an.families_sub') }}</p></div></header>
-        <div class="pt-famlist" data-family-list></div>
-        <div class="pt-pager" data-fpager hidden><button type="button" class="pt-btn pt-btn--soft pt-btn--sm" data-fpage="prev">{{ __('portal.prev') }}</button><span data-fpage-label></span><button type="button" class="pt-btn pt-btn--soft pt-btn--sm" data-fpage="next">{{ __('portal.next') }}</button></div>
-    </section>
-    @endif
 </section>
-@if ($identity)
-    @include('portal.partials.person')
-@endif
 </div>
 @endsection
 @push('config')

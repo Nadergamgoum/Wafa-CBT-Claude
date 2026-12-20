@@ -3,6 +3,7 @@
 namespace App\Portal\Requests;
 
 use App\Models\Portal\Client;
+use App\Models\Setting;
 use App\Portal\Catalog;
 
 /**
@@ -187,6 +188,19 @@ class RequestTypes
             'require_documents' => (bool) ($s['require_documents'] ?? $def['require_documents']),
             'instructions' => (string) ($s['instructions'] ?? ''),
         ];
+    }
+
+    /** Settings group holding the global WAFA Admin switch for client service requests (V5.1). */
+    public const FEATURES = 'portal_features';
+
+    /**
+     * Whether clients may use service requests at all (WAFA Admin → Client portal → Request settings). Off by default:
+     * the Services page then shows the request cards as "Coming soon" and every request URL, API and POST is refused on
+     * the server. Workflows, data and Admin tools stay in place, so switching it on needs no rebuild or redeploy.
+     */
+    public static function live(): bool
+    {
+        return (bool) (Setting::group(self::FEATURES)['requests_enabled'] ?? false);
     }
 
     public static function enabled(Client $client): array

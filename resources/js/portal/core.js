@@ -205,3 +205,22 @@ export function monthlyChart(key, months, { metric = 'total', lineMetric = 'paid
 
 /** Debounce helper. */
 export const debounce = (fn, ms) => { let tm; return (...a) => { clearTimeout(tm); tm = setTimeout(() => fn(...a), ms); }; };
+
+// V5.1: notice for totals that include an estimated (Offline) addition. kind: company | person | family.
+// Rendered only when the API says the selection includes one; the wording never reveals how it was calculated.
+const INFO = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>';
+export function estNote(kind, on) {
+    const E = cfg?.i18n?.est;
+    if (!on || !E || !E[kind]) return '';
+    return `<p class="pt-estnote" role="note">${INFO}<span>${esc(E[kind])}</span></p>`;
+}
+export function estMark(on) {
+    const E = cfg?.i18n?.est;
+    return on && E ? `<span class="pt-estmark" title="${esc(E.label)}" aria-label="${esc(E.label)}" role="img">${INFO}</span>` : '';
+}
+export function estInto(el, kind, on) {
+    if (!el) return;
+    el.innerHTML = estNote(kind, on);
+    el.hidden = !on;
+}
+

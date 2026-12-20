@@ -38,7 +38,7 @@
 </div>
 @endsection
 @push('config')
-@include('portal.partials.config', ['mode' => 'employees', 'extra' => ['i18n' => array_merge(['emp' => __('portal.emp')], [
+@include('portal.partials.config', ['mode' => 'employees', 'extra' => ['i18n' => array_merge(['emp' => __('portal.emp'), 'est' => __('portal.est')], [
     'an' => __('portal.an'), 'f' => __('portal.f'), 'col' => __('portal.col'), 'v' => __('portal.v'), 'sort' => __('portal.sort'), 'loading' => __('portal.loading'),
     'error' => __('portal.error'), 'retry' => __('portal.retry'), 'prev' => __('portal.prev'), 'next' => __('portal.next'), 'page_of' => __('portal.page_of'),
     'search_none' => __('portal.an.search_none'), 'exec' => __('portal.exec'), 'empty' => __('portal.empty'), 'member_cols' => __('portal.member_cols')])]])

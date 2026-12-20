@@ -137,13 +137,13 @@ class FamilyQuery
             $combined[$f] = $rows->groupBy('label')->map(fn ($g, $label) => ['label' => (string) $label, 'total' => round($g->sum(fn ($r) => (float) $r->total), 2), 'lines' => $g->sum(fn ($r) => (int) $r->line_count)])
                 ->sortByDesc('total')->take(10)->values()->all();
         }
-        $tot = $q()->selectRaw('COALESCE(SUM(amount),0) as total, '.ClaimAnalytics::PAID.' as paid, '.ClaimAnalytics::ZERO.' as zero')->first();
+        $tot = $q()->selectRaw('COALESCE(SUM(amount),0) as total, '.ClaimAnalytics::PAID.' as paid, '.ClaimAnalytics::ZERO.' as zero, '.ClaimAnalytics::ESTIMATED.' as est')->first();
         $principal = collect($members)->firstWhere('role', 'principal');
 
         $resolved = $principal === null && $this->fa('member_name') ? (new PrincipalResolver($this->filters->user->client_id))->resolve($key) : null;
 
         return ['key' => $key, 'reference' => PrincipalResolver::reference($key), 'principal_name' => $resolved['name'] ?? null,
             'principal_source' => $resolved['source'] ?? ($principal ? 'claims' : null), 'total' => round((float) $tot->total, 2), 'paid_lines' => (int) $tot->paid, 'zero_lines' => (int) $tot->zero,
-            'size' => count($members), 'principal_known' => $principal !== null, 'members' => $members, 'combined' => $combined];
+            'estimated' => (int) $tot->est > 0, 'size' => count($members), 'principal_known' => $principal !== null, 'members' => $members, 'combined' => $combined];
     }
 }

@@ -412,7 +412,7 @@ details[open] > summary .pt-famrow__chev { transform: rotate(225deg); }
 .pt-famrow__body { padding: .3rem 1.35rem 1.2rem; background: #fbfcfd; }
 
 /* Tables */
-.pt-tablewrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pt-tablewrap { position: relative; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .pt-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .pt-table th { padding: .65rem .8rem; text-align: start; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; background: #fafbfc; }
 .is-rtl .pt-table th { text-transform: none; letter-spacing: 0; font-size: .8rem; }
@@ -637,6 +637,34 @@ body.pt-drawer-open { overflow: hidden; }
 .pt-service--urgent .pt-service__icon { background: #fdecec; color: #b4232f; }
 .pt-service--member_addition .pt-service__icon { background: var(--teal-50); color: var(--teal-700); }
 .pt-service--death_claim .pt-service__icon, .pt-service--life_claim .pt-service__icon, .pt-service--disability_claim .pt-service__icon { background: #eeeaf9; color: #4f3f8f; }
+/* V5.1: estimated-addition notice (one per section) and the info mark beside an adjusted total */
+.pt-estnote { display: flex; gap: .55rem; align-items: flex-start; margin: .75rem 0 1rem; padding: .7rem .9rem; border-radius: 12px; background: #fff8ec; border: 1px solid #f1d9a8; color: #5b4313; font-size: .84rem; line-height: 1.55; }
+.pt-estnote svg { flex: none; margin-top: .1rem; color: #b7791f; }
+.pt-hero__est .pt-estnote { margin: .6rem 0 0; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .25); color: #eaf6f8; }
+.pt-hero__est .pt-estnote svg { color: #9ADDE2; }
+.pt-estmark { display: inline-grid; place-items: center; vertical-align: super; margin-inline-start: .3rem; color: #b7791f; cursor: help; }
+.pt-hero__value .pt-estmark { color: #9ADDE2; }
+.pt-estmark svg { width: 16px; height: 16px; }
+.pt-crosslink { display: flex; align-items: center; gap: .8rem; margin: 0 0 1rem; padding: .85rem 1rem; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); color: var(--navy); text-decoration: none; }
+.pt-crosslink:hover, .pt-crosslink:focus-visible { border-color: var(--teal); }
+.pt-crosslink span:nth-child(2) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pt-crosslink small { color: var(--muted); }
+.pt-explore { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; }
+.pt-explore h2 { margin: 0; }
+.pt-explore p { margin: .2rem 0 0; color: var(--muted); font-size: .88rem; max-width: 60ch; }
+.pt-explore__links { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* V5.1: Coming soon */
+.pt-soon { display: inline-flex; align-items: center; vertical-align: middle; margin-inline-start: .5rem; padding: .2rem .65rem; border-radius: 999px; background: linear-gradient(135deg, var(--teal-50), #e3f6f7); color: var(--teal-700); border: 1px solid rgba(13, 167, 178, .35); font-size: .72rem; font-weight: 750; letter-spacing: .02em; line-height: 1.4; }
+.pt-soonbar { display: flex; gap: .85rem; align-items: flex-start; margin: 0 0 1.25rem; padding: 1rem 1.15rem; border-radius: var(--radius); background: linear-gradient(135deg, var(--navy-50), #eef9fa); border: 1px solid rgba(7, 84, 117, .14); }
+.pt-soonbar__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #fff; color: var(--teal-700); flex: none; }
+.pt-soonbar strong { color: var(--navy-950); }
+.pt-soonbar p { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
+.pt-service.is-soon { cursor: default; }
+.pt-service.is-soon:hover { transform: none; border-color: var(--line); box-shadow: none; }
+.pt-btn--soon { min-height: 34px; padding: .3rem .85rem; background: var(--teal-50); color: var(--teal-700); border-color: rgba(13, 167, 178, .35); font-size: .8rem; cursor: not-allowed; opacity: 1; }
+.pt-nav__soon { margin-inline-start: auto; padding: .05rem .45rem; border-radius: 999px; background: rgba(13, 167, 178, .2); color: #bdf1f4; font-size: .66rem; font-weight: 750; white-space: nowrap; }
+.pt-reqsoon { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.pt-reqsoon p { margin: .15rem 0 0; color: var(--muted); font-size: .88rem; }
 
 /* Summaries */
 .pt-reqdash__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr); gap: 1.2rem; }

@@ -91,7 +91,7 @@ class FieldAccess
      * as are the original / offline amount split and the Offline rules.
      */
     public const NEVER_CLIENT = ['member_status', 'deletion_date', 'endorsement_reason', 'status_reason', 'amount_original', 'amount_offline',
-        'class', 'branch', 'plan_code', 'region_source', 'is_estimate', 'offline_adjustment_id'];
+        'class', 'branch', 'plan_code', 'region_source', 'source_region', 'is_estimate', 'offline_adjustment_id'];
 
     /** Flags that are meaningful per scope (the admin form only offers these). */
     public const SCOPE_FLAGS = [

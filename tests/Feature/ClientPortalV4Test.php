@@ -531,6 +531,13 @@ class ClientPortalV4Test extends TestCase
         foreach ($bodies as $i => $b) {
             $b = str_replace('wire\\:offline', '', $b); // Livewire's injected framework CSS, not data
             $b = str_replace('member_deletion', '', $b); // V5 "Member deletion" service-request type (a request, never a member status)
+            // V5.1: the owner-approved estimated-addition notice and its yes/no flag are deliberate; nothing else may mention it.
+            $b = preg_replace('/"estimated":(true|false)/', '', $b);
+            foreach (['en', 'ar'] as $loc) {
+                foreach ((array) __('portal.est', [], $loc) as $text) {
+                    $b = str_replace([$text, trim(json_encode($text, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), '"')], '', $b);
+                }
+            }
             foreach (['ZZCLASS', 'Insurance class', 'amount_original', 'amount_offline', 'offline', 'Offline', 'estimate', 'deletion', '2026-11-01',
                 'plan_code', 'region_source', 'Kazyon Plan', 'proportional', 'service_groups', 'is_estimate', 'insurer-confirmed'] as $needle) {
                 $this->assertStringNotContainsString($needle, $b, "body $i leaks '$needle'");
