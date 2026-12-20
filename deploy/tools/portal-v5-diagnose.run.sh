@@ -14,7 +14,8 @@ T=$(mktemp -d); curl -fsSL "https://raw.githubusercontent.com/Nadergamgoum/Wafa-
 "$PHP" -r '$z=new ZipArchive; $z->open($argv[1]); $z->extractTo($argv[2]);' "$T/r.zip" "$T/x"
 echo "files still at V4 baseline: $(cd "$ROOT" && sha256sum -c "$T/x/baseline.sha256" 2>/dev/null | grep -c ': OK$') of $(wc -l < "$T/x/baseline.sha256")"
 (cd "$ROOT" && sha256sum -c "$T/x/baseline.sha256" 2>&1 | grep -v ': OK$' | head -5 | sed 's/^/not V4: /')
-n=0; v=0; while read -r f; do n=$((n+1)); [ -f "$ROOT/$f" ] && cmp -s "$T/x/files/$f" "$ROOT/$f" && v=$((v+1)); done < <(cd "$T/x/files" && find . -type f ! -path './public_html/build/*' | sed 's#^\./##')
+(cd "$T/x/files" && find . -type f ! -path './public_html/build/*' | sed 's#^\./##') > "$T/list"
+n=0; v=0; while read -r f; do n=$((n+1)); [ -f "$ROOT/$f" ] && cmp -s "$T/x/files/$f" "$ROOT/$f" && v=$((v+1)); done < "$T/list"
 echo "files identical to V5 package (excluding build): $v of $n"
 rm -rf "$T"
 cd "$APP"
