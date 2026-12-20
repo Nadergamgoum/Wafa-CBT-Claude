@@ -2,6 +2,8 @@
 # READ-ONLY V5.1 status (one-off cron):  curl …/portal-v51-status.run.sh | bash -s <site> >> ~/deploy-work/v51-status.log
 # Aggregates only: figures, derived plan / region coverage, request switch, request rows, estimated flags. Changes nothing.
 set -uo pipefail
+# Output is written by the script itself (a redirect on the cron command line leaves an empty file on this host).
+main() {
 case "${1:-}" in stage2.wafa-cbt.com|wafa-cbt.com) ;; *) echo "ABORT: unknown site"; exit 1;; esac
 APP="$HOME/domains/$1/wafa-app"; cd "$APP" || exit 1
 PHP=$(for p in /opt/alt/php83/usr/bin/php /opt/alt/php84/usr/bin/php /usr/bin/php php; do command -v "$p" >/dev/null 2>&1 && "$p" -r 'exit(PHP_VERSION_ID>=80300?0:1);' 2>/dev/null && { echo "$p"; break; }; done)
@@ -27,3 +29,7 @@ ls "$HOME"/deploy-work/portal-v51-*.done "$HOME"/deploy-work/portal-v51-*.failed
   echo "estimated flag: all=".$f([])." months1-3=".$f(["months" => [1, 2, 3]])." months4-6=".$f(["months" => [4, 5, 6]])."\n";' 2>&1 | tail -40
 echo "audit (last V5.1 actions):"; "$PHP" -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
   foreach (App\Models\Portal\AuditLog::query()->whereIn("action", ["catalog.mapping_approved", "catalog.source_region_backfill", "requests.enabled", "requests.disabled"])->latest("id")->limit(6)->get(["action", "created_at"]) as $a) echo " ".$a->action." ".$a->created_at."\n";' 2>&1 | tail -8
+}
+mkdir -p "$HOME/deploy-work"
+main "$@" 2>&1 | tee -a "$HOME/deploy-work/v51-status-$1.txt"
+exit "${PIPESTATUS[0]}"

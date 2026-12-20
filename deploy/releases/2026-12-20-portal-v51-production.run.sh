@@ -15,6 +15,8 @@
 #  6. AFTER: every BEFORE figure identical, CMS digest identical, no service-request rows, privacy gate, public pages 200,
 #     signed-out portal refused. Any failure switches the portal OFF and stops.
 set -euo pipefail
+# Output is written by the script itself (a redirect on the cron command line leaves an empty file on this host).
+main() {
 [ "${1:-}" = "wafa-cbt.com" ] || { echo "ABORT: this launcher is for wafa-cbt.com only"; exit 1; }
 REL=258277da27ec296c0d0b66b0c1b1b6cf81391886
 SUM=df4fe206fe4b467cb8464351926ba69ebff3648c41009f6acbc83449e2bdd6a9
@@ -177,3 +179,7 @@ c=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Accept: application/json'
 echo "robots: $(grep -c '^Disallow: /$' "$ROOT/public_html/robots.txt" 2>/dev/null || echo 0) blanket-disallow lines (Production must be 0)"
 rm -f "$PATCHED" "$W/portal-v51-baseline.txt"
 touch "$DONE"; echo "portal V5.1 production release done"
+}
+mkdir -p "$HOME/deploy-work"
+main "$@" 2>&1 | tee -a "$HOME/deploy-work/v51-production.log"
+exit "${PIPESTATUS[0]}"
