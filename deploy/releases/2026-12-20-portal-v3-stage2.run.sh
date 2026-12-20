@@ -5,8 +5,8 @@
 # Stage2 keeps its SYNTHETIC demo. Production is never touched (site guard + APP_URL check).
 set -euo pipefail
 [ "${1:-}" = "stage2.wafa-cbt.com" ] || { echo "ABORT: this launcher is for stage2.wafa-cbt.com only"; exit 1; }
-REL=a66b757e1b0fe9baa52ad11faadf04d79102576c
-SUM=4dc922b989044a3ca5e127795b72e37b903cc8ea84772c7412e3c4f6ae5df052
+REL=32d91212beb9697fa1936b21567c31d0ebae11a9
+SUM=e1c0c5367fe40ebe6e08d531e628740ffb60e1a238de8ecb799f77263cc6bab3
 BASE=https://raw.githubusercontent.com/Nadergamgoum/Wafa-CBT-Claude/$REL
 ROOT="$HOME/domains/$1"; APP="$ROOT/wafa-app"
 grep -q '^APP_URL=https://stage2\.wafa-cbt\.com' "$APP/.env" || { echo "ABORT: .env is not Stage2"; exit 1; }
