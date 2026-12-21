@@ -389,6 +389,11 @@ published; contract details are never invented.
 **Release checks (Production).** All three switches OFF; 0 support tickets, 0 policies, 0 policy documents; financial
 baseline and CMS digest unchanged.
 
+**Release lesson (V5.2 fix1).** `portal:status` fails while any temporary QA login exists, and a release that fails
+verification switches the client portal OFF. Remove QA logins *before* starting another Production release. Never edit a
+saved baseline to get past a check: re-verify against an untouched earlier record instead
+(`deploy/releases/2026-12-21-portal-v52-fix1-production-verify.run.sh`).
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:
