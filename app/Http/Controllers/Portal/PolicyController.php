@@ -26,7 +26,9 @@ class PolicyController extends Controller
         $client = $user->client;
         $live = Features::on('policies');
         $plans = Catalog::for($client)->plans();
-        usort($plans, fn ($a, $b) => [-($a['limit'] ?? 0), $a['code']] <=> [-($b['limit'] ?? 0), $b['code']]);
+        // Highest limit first; for equal limits the "+" tier comes before its base plan (B+ before B).
+        $key = fn ($p) => [-($p['limit'] ?? 0), rtrim($p['code'], '+'), str_ends_with($p['code'], '+') ? 0 : 1];
+        usort($plans, fn ($a, $b) => $key($a) <=> $key($b));
         $policies = collect();
         if ($live) {
             $policies = Policy::query()->where('client_id', $client->id)->published()->orderBy('sort')->orderBy('id')

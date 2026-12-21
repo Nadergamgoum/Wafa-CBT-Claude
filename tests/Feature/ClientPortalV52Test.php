@@ -69,7 +69,7 @@ class ClientPortalV52Test extends TestCase
         $this->other = Client::where('slug', 'otherco')->firstOrFail();
         // Synthetic plan catalog (codes and limits are test values, not any client's contract).
         $this->client->forceFill(['member_level_access' => true, 'catalog' => array_merge((array) $this->client->catalog, ['plans' => [
-            ['code' => 'ZQ', 'label' => 'Plan ZQ', 'limit' => 12345], ['code' => 'ZR', 'label' => 'Plan ZR', 'limit' => 67890], ['code' => 'ZS', 'label' => 'Plan ZS'],
+            ['code' => 'ZQ', 'label' => 'Plan ZQ', 'limit' => 12345], ['code' => 'ZR', 'label' => 'Plan ZR', 'limit' => 67890], ['code' => 'ZS', 'label' => 'Plan ZS'], ['code' => 'ZT', 'label' => 'Plan ZT', 'limit' => 500], ['code' => 'ZT+', 'label' => 'Plan ZT+', 'limit' => 500],
         ]])])->save();
         $this->policy = Period::create(['client_id' => $this->client->id, 'name' => 'Synthetic policy', 'starts_on' => '2026-04-25', 'ends_on' => '2027-04-29']);
         $this->batch = ImportBatch::query()->forceCreate(['client_id' => $this->client->id, 'period_id' => $this->policy->id, 'type' => 'consumption',
@@ -305,6 +305,7 @@ class ClientPortalV52Test extends TestCase
             $this->assertStringContainsString('EGP 67,890', $html);
             $this->assertStringContainsString(__('portal.pol.limit_tbc', [], $loc), $html);
             $this->assertLessThan(strpos($html, 'data-plan="ZQ"'), strpos($html, 'data-plan="ZR"'), 'highest limit first');
+            $this->assertLessThan(strpos($html, 'data-plan="ZT"'), strpos($html, 'data-plan="ZT+"'), 'the + tier before its base plan');
             $this->assertStringContainsString(__('portal.pol.medical', [], $loc), $html);
             $this->assertStringContainsString(__('portal.pol.life', [], $loc), $html);
             $this->assertStringContainsString(__('portal.soon_prepared', [], $loc), $html);
