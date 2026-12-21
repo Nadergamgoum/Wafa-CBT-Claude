@@ -39,7 +39,7 @@ rm -f "$S" "$Z"
 cd "$APP"
 "$PHP" artisan migrate:status --no-interaction 2>/dev/null | grep -q 'portal_v52_support_policies.*Ran' || fail "V5.2 migration not applied"
 A1=$(figures); echo "after patch: $A1"; [ "$BEFORE" = "$A1" ] || fail "figures changed by the patch"
-F="$HOME/deploy-work/portal-v52f1-flow-$REL.php"; curl -fsSL --retry 5 "$BASE/deploy/tools/portal-v52f1-stage2-flow.php" -o "$F" || fail "flow download"
+F="$HOME/deploy-work/portal-v52f1-flow-$REL.php"; curl -fsSL --retry 5 "$BASE/deploy/tools/portal-v52-stage2-flow.php" -o "$F" || fail "flow download"
 "$PHP" "$F" || { rm -f "$F"; fail "V5.2 checks"; }; rm -f "$F"
 A2=$(figures); echo "after checks: $A2"; [ "$BEFORE" = "$A2" ] || fail "figures changed"
 "$PHP" artisan portal:status --no-ansi | tail -8 || true
