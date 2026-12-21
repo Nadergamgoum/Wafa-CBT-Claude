@@ -394,6 +394,19 @@ verification switches the client portal OFF. Remove QA logins *before* starting 
 saved baseline to get past a check: re-verify against an untouched earlier record instead
 (`deploy/releases/2026-12-21-portal-v52-fix1-production-verify.run.sh`).
 
+## Employees & Families — consumption details workspace
+
+Presentation only: same API (`/client/api/person/claims`, 15 per page, same sort options and field access), same totals.
+
+- Family-member cards show summaries only. **View consumption details** opens one workspace *below* the cards at full
+  content width, with: Back to family, the member's name and relation, membership and staff numbers, total consumption
+  (with the estimated-addition line where it applies), paid transaction count, sort and pagination.
+- Desktop: fixed-width date/amount columns, wrapping service and provider text. **Details** expands a row to show
+  all visible fields (diagnosis, plan, …). Fields hidden by the client's field access are never sent or shown.
+- Under 760px each transaction is a stacked card (date + amount, service, provider, Details); no horizontal scrolling.
+- Back to family (or leaving the employee) closes the workspace and returns focus to the member's card.
+- Checked at 360 / 390 / 430 / 1440 px in English and Arabic (RTL) on synthetic data.
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:

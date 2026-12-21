@@ -369,6 +369,36 @@ class ClientPortalV52Test extends TestCase
         $this->as($u)->post('/client/requests/new/urgent', [])->assertForbidden();
     }
 
+    public function test_member_consumption_details_open_in_a_full_width_workspace_in_both_languages(): void
+    {
+        $this->line('300', 1500);
+        $before = $this->totals();
+        $u = $this->user();
+        $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
+        foreach (['en', 'ar'] as $loc) {
+            $html = $this->in($u, $loc)->get('/client/employees')->assertOk()->getContent();
+            foreach (['details_btn', 'back_family', 'membership_no', 'total', 'transactions', 'showing', 'more', 'less'] as $key) {
+                $text = __('portal.emp.'.$key, [], $loc);
+                $this->assertNotSame('portal.emp.'.$key, $text, "missing $key ($loc)");
+                $this->assertStringContainsString(json_encode($text, $flags), $html, "$key not configured ($loc)");
+            }
+        }
+        $this->assertSame('Back to family', __('portal.emp.back_family', [], 'en'));
+        $this->assertSame('العودة إلى الأسرة', __('portal.emp.back_family', [], 'ar'));
+
+        // Cards hold summaries only; the details render once, below the cards, as an expandable table
+        // that becomes stacked cards on narrow screens.
+        $js = file_get_contents(resource_path('js/portal/employees.js'));
+        $this->assertStringNotContainsString('pt-claimsbox', $js);
+        foreach (['id="pt-claimsws"', 'data-ws-back', 'aria-controls="pt-claimsws"', 'class="pt-txtable"', 'data-tx', 'aria-expanded'] as $needle) {
+            $this->assertStringContainsString($needle, $js);
+        }
+        $css = file_get_contents(resource_path('css/portal.css'));
+        $this->assertMatchesRegularExpression('#@media \(max-width:\s*760px\)\s*\{[^@]*\.pt-txtable thead#s', $css);
+
+        $this->assertSame($before, $this->totals());
+    }
+
     public function test_profile_and_password_still_work_and_pages_render_in_both_languages(): void
     {
         $u = $this->user();
