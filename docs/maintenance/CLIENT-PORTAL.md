@@ -338,6 +338,57 @@ one notice; historical directory depends on superseded snapshots being retained.
   order: membership number → staff number → historical list → **line source value** → verified family. Unmapped values
   are never guessed.
 
+## V5.2 — Insurance Analytics workspace, compact estimate line, Support Center, Policies & Benefits
+
+**Navigation.** The sidebar holds one *Insurance Analytics* entry. Its page has two tabs, *Executive Overview*
+(`/client/dashboard`) and *Detailed Analysis* (`/client/analysis`); the sidebar entry stays highlighted on both.
+Sidebar order: Insurance Analytics · Employees & Families · Active Members · Service Requests · Support Center ·
+Policies & Benefits · My Account. A module that is switched off shows a small *Coming soon* badge.
+
+**Estimated consumption.** Wherever the selected totals include an approved estimated addition, a single line appears
+under the total: "Includes estimated offline consumption." (AR: "يشمل الإجمالي استهلاكات أوفلاين تقديرية."). Its info
+button opens a popover with the approved explanation. The popover works with mouse, keyboard (Enter/Space toggles it,
+Escape closes it and returns focus) and tap. Executive, Detailed, employee and family totals share the same component
+(`estNote()` in `resources/js/portal/core.js`). No amount is changed.
+
+**Service Requests.** The engine is unchanged. Clients are offered five cards: member addition, member deletion, urgent
+request, and *Life Insurance Claims* (death claim, disability claim). The generic *life insurance claim* type is still
+defined (`offered => false` in `RequestTypes`), so its existing records, Admin screens and settings keep working.
+To offer it again, set `offered` back to true. The death-claim icon is a neutral claim document with a check.
+
+**Feature switches (Admin → Client portal → Feature switches, `/admin/portal-features`).** These are three independent
+switches, all OFF by default:
+
+| Switch | Stored key (`settings.portal_features`) | Off = |
+|---|---|---|
+| Enable Service Requests | `requests_enabled` (V5.1 key, unchanged) | cards visible, all request URLs/APIs/POSTs refused |
+| Enable Support Center Tickets | `support_enabled` | preview page; every ticket URL/POST/download refused |
+| Enable Client Policy & Benefits Content | `policies_enabled` | preview page (catalog plans + placeholders); documents refused |
+
+Off is enforced on the server (`portal.feature:<name>` middleware, plus a re-check in the services). A switch takes
+effect immediately, with no rebuild. Every change is audited (`<feature>.enabled|disabled`). Client users can never
+reach the page.
+
+**Support Center.** Client side (when switched on): open a ticket (category, priority if allowed, subject,
+description, attachments), My tickets, a ticket page with a reference (`ST-YYYY-NNNNN`), status, message thread and
+replies. Client admins with `support_all` see the whole organisation's tickets; other roles see only their own.
+Admin side: *Client portal → Support tickets* lets you filter by client, category, priority, status and assignee;
+reply, request information, add internal notes (never shown to clients), assign, change status, close/reopen, and
+download attachments. Files are stored privately (`support-tickets/`) and every action is audited.
+Categories, the status workflow and whether clients may choose a priority are configured under
+*Support settings* (`/admin/support-settings`). Notifications reuse the request notification mail settings.
+
+**Policies & Benefits.** The page always shows the client's plans: names and annual limits come from the plan catalog
+(*Clients → Catalog*), highest limit first. Medical and Life sections are placeholders until WAFA publishes content
+under *Client portal → Policies & benefits* and switches the content on. Per policy you can manage the insurer,
+number, overview, coverage/covered risks, effective dates, which sections are visible, and publish/unpublish. Benefits
+can be set per plan or as general entries (covered / excluded / limit), each published separately. Documents are
+versioned: a new version replaces the current one and keeps the history. Nothing is shown to clients that WAFA has not
+published; contract details are never invented.
+
+**Release checks (Production).** All three switches OFF; 0 support tickets, 0 policies, 0 policy documents; financial
+baseline and CMS digest unchanged.
+
 ## Stage2 demo data
 - Only on Stage2 (`PORTAL_DEMO_DATA=true`), run `php artisan db:seed --class=KazyonDemoSeeder --force`.
 - It (re)creates the synthetic demo:

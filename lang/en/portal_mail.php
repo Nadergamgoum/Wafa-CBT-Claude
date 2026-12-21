@@ -15,4 +15,10 @@ return [
     'email_verify' => ['title' => 'Confirm new e-mail (to client)', 'subject' => 'Confirm your new portal e-mail address', 'line' => 'Use the button below to confirm this address for your WAFA client portal account. The link expires in 60 minutes.'],
     'email_changed' => ['title' => 'E-mail changed (to previous address)', 'subject' => 'Your portal e-mail address was changed', 'line' => 'The e-mail address of your WAFA client portal account has been changed. If this was not you, contact WAFA immediately.'],
     'password_changed' => ['title' => 'Password changed (to client)', 'subject' => 'Your portal password was changed', 'line' => 'The password of your WAFA client portal account has just been changed. If this was not you, contact WAFA immediately.'],
+    // V5.2: Support Center tickets (neutral wording: reference and status only).
+    'support_opened' => ['title' => 'New support ticket (to WAFA)', 'subject' => 'New support ticket :reference', 'line' => 'A new support ticket has been opened in the client portal.'],
+    'support_client_reply' => ['title' => 'Client reply on a ticket (to WAFA)', 'subject' => 'Client reply on ticket :reference', 'line' => 'The client has replied to support ticket :reference.'],
+    'support_reply' => ['title' => 'Reply on a ticket (to client)', 'subject' => 'WAFA replied to your ticket :reference', 'line' => 'WAFA has replied to your support ticket :reference.'],
+    'support_info' => ['title' => 'Information requested (to client)', 'subject' => 'Action needed on your ticket :reference', 'line' => 'WAFA needs more information about your support ticket :reference.'],
+    'support_status' => ['title' => 'Ticket status (to client)', 'subject' => 'Update on your ticket :reference', 'line' => 'The status of your support ticket :reference is now: :status.'],
 ];

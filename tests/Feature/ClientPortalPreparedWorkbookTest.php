@@ -140,7 +140,15 @@ class ClientPortalPreparedWorkbookTest extends TestCase
             $this->assertStringNotContainsStringIgnoringCase('offline', $body, $ep);
         }
         foreach (['/client/dashboard', '/client/analysis'] as $page) {
-            $this->assertStringNotContainsStringIgnoringCase('offline', $this->actingAs($u->fresh(), 'client')->get($page)->assertOk()->getContent(), $page);
+            $html = $this->actingAs($u->fresh(), 'client')->get($page)->assertOk()->getContent();
+            // V5.1/V5.2: only the owner-approved estimate notice (short line + popover text) may mention it.
+            foreach (['en', 'ar'] as $loc) {
+                foreach ((array) __('portal.est', [], $loc) as $text) {
+                    $html = str_replace([$text, trim(json_encode($text, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), '"'), e($text)], '', $html);
+                }
+            }
+            $html = str_replace('wire\\:offline', '', $html);
+            $this->assertStringNotContainsStringIgnoringCase('offline', $html, $page);
         }
     }
 

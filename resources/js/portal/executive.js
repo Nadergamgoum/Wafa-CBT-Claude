@@ -1,7 +1,7 @@
 // Executive overview: one unfiltered request, curated KPIs, findings and charts. Nothing on this page filters on click.
 import {
     cfg, $, $$, C, PALETTE, rtl, nf, money, money2, compactMoney, compact, pct, t, v, esc, post, showState, errorState,
-    chart, gradient, barLabels, rankList, truncate, estInto, estMark,
+    chart, gradient, barLabels, rankList, truncate, estInto,
 } from './core';
 
 const X = cfg?.i18n.exec;
@@ -27,8 +27,6 @@ function render(r) {
     setText('[data-x="total"]', compactMoney(total));
     setText('[data-x="total_exact"]', money2(total));
     estInto($('[data-est]'), 'company', k.estimated);
-    const hv = $('[data-x="total"]');
-    if (hv && k.estimated) hv.insertAdjacentHTML('beforeend', estMark(true));
     setText('[data-x="paid_lines"]', nf.format(k.paid_lines));
     setText('[data-x="claimants"]', nf.format(k.claimants));
     const m = r.monthly || [];

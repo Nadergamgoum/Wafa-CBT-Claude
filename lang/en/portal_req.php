@@ -170,6 +170,8 @@ return [
     ],
     'off' => 'Service requests are not enabled for your role.',
     // V5.1: shown while WAFA has not opened online service requests yet.
+    // V5.2: grouping of the request cards.
+    'groups' => ['membership' => 'Membership & urgent requests', 'life' => 'Life Insurance Claims'],
     'soon' => [
         'badge' => 'Coming soon',
         'title' => 'Online service requests are coming soon',
@@ -178,5 +180,6 @@ return [
         'redirect' => 'Online service requests are coming soon. This page is not available yet.',
         'dash' => 'Membership changes and insurance claims will be available online here soon.',
         'open' => 'View services',
+        'title_short' => 'Coming soon',
     ],
 ];

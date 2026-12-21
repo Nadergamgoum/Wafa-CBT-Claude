@@ -1,10 +1,11 @@
 @extends('portal.layout')
-@section('title', __('portal.nav.dashboard'))
+@section('title', __('portal.ws.overview'))
 @section('body_class', 'pt--exec')
 @section('content')
 @php
     $fa = $client->fields();
 @endphp
+@include('portal.partials.analytics-tabs')
 <section class="pt-hero" data-hero>
     <div class="pt-hero__glow" aria-hidden="true"></div>
     <div class="pt-hero__main">
@@ -121,7 +122,7 @@
     <nav class="pt-card pt-span-12 pt-explore" aria-label="{{ __('portal.exec.explore') }}">
         <div><h2>{{ __('portal.exec.explore') }}</h2><p>{{ __('portal.exec.explore_sub') }}</p></div>
         <div class="pt-explore__links">
-            <a class="pt-btn pt-btn--soft" href="{{ route('client.analysis') }}">@include('portal.partials.icon', ['name' => 'analysis', 'size' => 18]){{ __('portal.nav5.analysis') }}</a>
+            <a class="pt-btn pt-btn--soft" href="{{ route('client.analysis') }}">@include('portal.partials.icon', ['name' => 'analysis', 'size' => 18]){{ __('portal.ws.detail') }}</a>
             @if ($user->may('member_identity'))<a class="pt-btn pt-btn--soft" href="{{ route('client.employees') }}">@include('portal.partials.icon', ['name' => 'employees', 'size' => 18]){{ __('portal.nav5.employees') }}</a>@endif
         </div>
     </nav>

@@ -155,6 +155,31 @@ class Documents
         ]);
     }
 
+    /**
+     * V5.2: the same validated, private storage for other portal modules (support tickets, policy documents).
+     * Returns the stored file's attributes; the caller creates its own record.
+     */
+    public static function storePrivate(UploadedFile $file, string $folder, int $clientId): array
+    {
+        $info = self::check($file);
+        $path = $folder.'/'.$clientId.'/'.now()->format('Y').'/'.Str::random(40);
+        Storage::disk(self::DISK)->putFileAs(dirname($path), $file, basename($path));
+
+        return ['original_name' => self::displayName($file->getClientOriginalName(), $info['ext']), 'extension' => $info['ext'], 'mime' => $info['mime'],
+            'size' => $file->getSize(), 'sha256' => hash_file('sha256', $file->getRealPath()), 'path' => $path];
+    }
+
+    /** V5.2: streams a privately stored file as an attachment with the same no-store / sandbox headers (callers authorise). */
+    public static function streamPrivate(string $path, string $name, string $mime): StreamedResponse
+    {
+        abort_unless($path !== '' && Storage::disk(self::DISK)->exists($path), 404);
+
+        return Storage::disk(self::DISK)->download($path, $name, [
+            'Content-Type' => $mime, 'Cache-Control' => 'no-store, private, max-age=0', 'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
     /** Streams a file as an attachment (callers authorise first). */
     public static function download(ServiceRequestFile $file, string $actor): StreamedResponse
     {

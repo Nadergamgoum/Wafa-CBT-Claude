@@ -2,7 +2,7 @@
 // principal + dependants as cards (individual and family totals, service and provider splits). Claim records are
 // never preloaded: they load only when the user asks for one member's claims. Employment / membership status is never
 // shown (the API never returns it).
-import { cfg, $, $$, post, esc, money, money2, nf, pct, v, t, initials, date, debounce, showState, estNote, estMark } from './core';
+import { cfg, $, $$, post, esc, money, money2, nf, pct, v, t, initials, date, debounce, showState, estNote } from './core';
 
 export default function employees() {
     const E = cfg.i18n.emp;
@@ -84,8 +84,7 @@ export default function employees() {
         const sub = p ? '' : (f.principal_name ? E.principal_resolved : E.principal_unnamed);
         return `<header class="pt-famhead"><div><h2>${esc(familyTitle(f))}</h2>
                 <p>${esc(E.members)}: ${nf.format(f.size)}${sub ? ` · ${esc(sub)}` : ''} · ${esc(t(E.family_ref, { ref: f.reference }))}</p></div>
-                <div class="pt-famhead__total"><strong>${esc(money2(f.total))}${estMark(f.estimated)}</strong><span>${esc(E.family_total)} · ${nf.format(f.paid_lines)} ${esc(cfg.i18n.exec.transactions)}</span></div></header>
-            ${estNote('family', f.estimated)}
+                <div class="pt-famhead__total"><strong>${esc(money2(f.total))}</strong><span>${esc(E.family_total)} · ${nf.format(f.paid_lines)} ${esc(cfg.i18n.exec.transactions)}</span>${estNote('family', f.estimated)}</div></header>
             <div class="pt-members">${f.members.map((m) => memberCard(m, f, focusRef)).join('')}</div>
             ${f.combined && f.combined.sub_category && f.combined.sub_category.length ? `<section class="pt-card" style="margin-top:1rem"><header class="pt-card__head"><div><h2>${esc(E.family_total)} · ${esc(E.service_split)}</h2></div></header>${mini(f.combined.sub_category)}</section>` : ''}`;
     };
@@ -97,8 +96,7 @@ export default function employees() {
             role: String(pr.relation || '').toUpperCase() === 'PRINCIPAL' ? 'principal' : 'dependent' };
         if (r.family) return renderFamily(r.family, ref);
         return `<header class="pt-famhead"><div><h2>${esc(pr.name || '—')}</h2><p>${esc(E.not_linked)}</p></div>
-                <div class="pt-famhead__total"><strong>${esc(money2(self.total))}${estMark(k.estimated)}</strong><span>${esc(E.individual)}</span></div></header>
-            ${estNote('person', k.estimated)}
+                <div class="pt-famhead__total"><strong>${esc(money2(self.total))}</strong><span>${esc(E.individual)}</span>${estNote('person', k.estimated)}</div></header>
             <div class="pt-members">${memberCard(self, { total: self.total }, ref)}</div>`;
     };
     const bindClaims = () => {

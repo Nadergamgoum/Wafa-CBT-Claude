@@ -272,7 +272,6 @@ class ClientPortalV5Test extends TestCase
             'urgent' => ['underlying' => 'insurance_approval', 'urgency_reason' => 'Admission tomorrow', 'required_by' => '2026-12-22T09:00', 'member' => $token,
                 'provider' => 'Test Hospital', 'details' => 'Approval needed'],
             'death_claim' => ['member_name' => 'NOT IN LIST PERSON', 'date_of_death' => '2026-12-01', 'policy_kind' => 'group_life'],
-            'life_claim' => ['member' => $token, 'event_type' => 'other', 'event_date' => '2026-11-01', 'policy_kind' => 'unknown', 'details' => 'Awaiting verification'],
             'disability_claim' => ['member' => $token, 'event_date' => '2026-10-01', 'policy_kind' => 'unknown', 'details' => 'Report attached'],
         ];
         $refs = [];
@@ -289,10 +288,12 @@ class ClientPortalV5Test extends TestCase
             $refs[] = $r->reference;
             $this->assertMatchesRegularExpression('/^SR-2026-\d{5}$/', $r->reference);
         }
-        $this->assertCount(6, array_unique($refs));
+        $this->assertCount(5, array_unique($refs));
+        // V5.2: the generic life insurance claim stays in the engine but is no longer offered to clients.
+        $this->as($u)->get('/client/requests/new/life_claim')->assertNotFound();
         $this->assertSame('urgent', ServiceRequest::query()->where('type', 'urgent')->value('priority'));
         $this->assertSame('TEST MEMBER 700', ServiceRequest::query()->where('type', 'member_deletion')->where('status', 'submitted')->value('subject_name'));
-        $this->assertSame(6, ServiceRequest::query()->where('status', 'draft')->count(), 'drafts saved separately');
+        $this->assertSame(5, ServiceRequest::query()->where('status', 'draft')->count(), 'drafts saved separately');
 
         $this->travel(2)->minutes(); // the portal-requests rate limit (20 per minute) is not what is tested here
         // A claim requires documents; duplicates of an open request are refused.

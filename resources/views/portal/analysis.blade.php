@@ -1,7 +1,8 @@
 @extends('portal.layout')
-@section('title', __('portal.nav.analysis'))
+@section('title', __('portal.ws.detail'))
 @section('content')
 @php $identity = $user->may('member_identity'); @endphp
+@include('portal.partials.analytics-tabs')
 <header class="pt-head">
     <p class="pt-eyebrow">{{ $client->displayName() }} · {{ __('portal.an.eyebrow') }}</p>
     <h1>{{ __('portal.an.title') }}</h1>

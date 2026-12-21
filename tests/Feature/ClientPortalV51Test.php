@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\RequestNotificationSettings;
+use App\Filament\Pages\PortalFeatures;
 use App\Models\Portal\AuditLog;
 use App\Models\Portal\Claim;
 use App\Models\Portal\Client;
@@ -126,15 +126,17 @@ class ClientPortalV51Test extends TestCase
 
     // ------------------------------------------------------------------ service requests: Coming soon
 
-    public function test_requests_are_coming_soon_by_default_with_six_cards_and_no_counts(): void
+    public function test_requests_are_coming_soon_by_default_with_five_cards_and_no_counts(): void
     {
         $this->assertFalse(RequestTypes::live());
         $u = $this->user();
         foreach (['en' => ['Coming soon', 'Member Addition'], 'ar' => ['قريبًا', 'إضافة عضو']] as $loc => [$soon, $first]) {
             $s = $this->as($u)->withSession(['portal_locale' => $loc, 'portal_epoch' => 0]);
             $hub = $s->get('/client/requests')->assertOk()->assertSee($soon);
-            $this->assertSame(6, substr_count($hub->getContent(), 'pt-service pt-service--'));
-            $this->assertSame(6, substr_count($hub->getContent(), 'pt-btn--soon'));
+            // V5.2: five cards (the generic life insurance claim is no longer offered; death and disability claims remain).
+            $this->assertSame(5, substr_count($hub->getContent(), 'pt-service pt-service--'));
+            $this->assertSame(5, substr_count($hub->getContent(), 'pt-btn--soon'));
+            $hub->assertDontSee('pt-service--life_claim', false);
             $hub->assertDontSee('/client/requests/new/', false)->assertDontSee('/client/requests/mine', false)
                 ->assertDontSee('/client/notifications', false)->assertDontSee('pt-reqstat', false)->assertDontSee('pt-bell', false);
             $s->get('/client/dashboard')->assertOk()->assertSee($soon)->assertDontSee('pt-reqstat', false)->assertDontSee('/client/requests/new/', false);
@@ -145,7 +147,7 @@ class ClientPortalV51Test extends TestCase
         foreach (RequestTypes::enabled($this->client) as $t) {
             $this->assertStringContainsString('pt-service--'.$t, $this->as($u)->get('/client/requests')->getContent());
         }
-        $this->assertCount(6, RequestTypes::enabled($this->client));
+        $this->assertCount(5, RequestTypes::enabled($this->client));
     }
 
     public function test_every_request_url_api_and_service_call_is_refused_on_the_server_while_disabled(): void
@@ -193,8 +195,9 @@ class ClientPortalV51Test extends TestCase
     public function test_wafa_admin_switch_opens_requests_without_a_redeploy_and_is_audited(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN, 'is_active' => true]);
-        $this->actingAs($admin, 'web')->get('/admin/request-notifications')->assertOk()->assertSee('Enable online service requests for clients');
-        Livewire::actingAs($admin, 'web')->test(RequestNotificationSettings::class)->set('data.requests_enabled', true)->call('save')->assertHasNoErrors();
+        // V5.2: the switch lives on Client portal → Feature switches (with the Support and Policies switches).
+        $this->actingAs($admin, 'web')->get('/admin/portal-features')->assertOk()->assertSee('Enable Service Requests');
+        Livewire::actingAs($admin, 'web')->test(PortalFeatures::class)->set('data.requests', true)->call('save')->assertHasNoErrors();
         Setting::flush();
         $this->assertTrue(RequestTypes::live());
         $this->assertTrue(AuditLog::query()->where('action', 'requests.enabled')->exists());
@@ -204,14 +207,14 @@ class ClientPortalV51Test extends TestCase
         $this->as($u)->get('/client/requests/new/urgent')->assertOk();
         $this->as($u)->get('/client/requests/mine')->assertOk();
 
-        Livewire::actingAs($admin, 'web')->test(RequestNotificationSettings::class)->set('data.requests_enabled', false)->call('save');
+        Livewire::actingAs($admin, 'web')->test(PortalFeatures::class)->set('data.requests', false)->call('save');
         Setting::flush();
         $this->assertFalse(RequestTypes::live());
         $this->assertTrue(AuditLog::query()->where('action', 'requests.disabled')->exists());
         $this->as($u)->get('/client/requests/new/urgent')->assertRedirect('/client/requests');
         // Client users can never reach the switch.
         Auth::guard('web')->logout();
-        $this->as($u)->get('/admin/request-notifications')->assertRedirect();
+        $this->as($u)->get('/admin/portal-features')->assertRedirect();
     }
 
     // ------------------------------------------------------------------ estimated-addition notices

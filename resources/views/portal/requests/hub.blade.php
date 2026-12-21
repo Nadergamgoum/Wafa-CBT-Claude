@@ -7,16 +7,7 @@
     <p class="pt-head__intro">{{ __('portal.req.sub') }}</p>
 </header>
 @include('portal.requests.partials.flash')
-<section class="pt-services" aria-label="{{ __('portal.req.new') }}">
-    @foreach ($types as $t)
-        @php $def = \App\Portal\Requests\RequestTypes::get($t); @endphp
-        <a class="pt-service pt-service--{{ $t }}" href="{{ route('client.requests.create', $t) }}">
-            <span class="pt-service__icon">@include('portal.partials.icon', ['name' => $def['icon'], 'size' => 26])</span>
-            <span class="pt-service__body"><strong>{{ __('portal.req.types.'.$t.'.title') }}</strong><span>{{ __('portal.req.types.'.$t.'.desc') }}</span></span>
-            <span class="pt-service__go">{{ __('portal.req.start') }} <span aria-hidden="true">{{ app()->getLocale() === 'ar' ? '←' : '→' }}</span></span>
-        </a>
-    @endforeach
-</section>
+@include('portal.requests.partials.cards', ['live' => true])
 <div class="pt-grid">
     <section class="pt-card pt-span-12">
         <header class="pt-card__head"><div><h2>{{ $user->may('requests_all') ? __('portal.req.all_org') : __('portal.req.my') }}</h2></div>

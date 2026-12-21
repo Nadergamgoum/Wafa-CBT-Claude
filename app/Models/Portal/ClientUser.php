@@ -16,11 +16,16 @@ class ClientUser extends Authenticatable
         'viewer' => 'Viewer (aggregated dashboard only)',
     ];
 
-    /** Role → permissions. Member identity additionally requires the client's member_level_access switch. */
+    /**
+     * Role → permissions. Member identity additionally requires the client's member_level_access switch.
+     * V5.2: support (open and follow own support tickets; support_all = every ticket of the organisation) and policies
+     * (read the policy & benefits content WAFA has published for the client).
+     */
     public const PERMISSIONS = [
-        'client_admin' => ['dashboard', 'claim_lines', 'member_identity', 'members', 'members_export', 'requests', 'requests_all', 'users_manage'],
-        'analyst' => ['dashboard', 'claim_lines', 'member_identity', 'members', 'requests'],
-        'viewer' => ['dashboard'],
+        'client_admin' => ['dashboard', 'claim_lines', 'member_identity', 'members', 'members_export', 'requests', 'requests_all', 'users_manage',
+            'support', 'support_all', 'policies'],
+        'analyst' => ['dashboard', 'claim_lines', 'member_identity', 'members', 'requests', 'support', 'policies'],
+        'viewer' => ['dashboard', 'support', 'policies'],
     ];
 
     protected $attributes = ['role' => 'viewer', 'is_active' => true];

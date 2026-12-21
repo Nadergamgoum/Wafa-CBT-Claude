@@ -3,8 +3,8 @@
 namespace App\Portal\Requests;
 
 use App\Models\Portal\Client;
-use App\Models\Setting;
 use App\Portal\Catalog;
+use App\Portal\Features;
 
 /**
  * Service-request catalogue: the six request types, their form steps and fields (only the fields relevant to a type are
@@ -98,7 +98,7 @@ class RequestTypes
                 'require_documents' => false,
             ],
             'death_claim' => [
-                'icon' => 'death', 'sensitive' => true,
+                'icon' => 'claim_doc', 'sensitive' => true, 'group' => 'life',
                 'steps' => [
                     'person' => ['member' => ['member', true, ['manual' => true]]],
                     'event' => ['date_of_death' => ['date', true, ['past' => true]]] + self::POLICY,
@@ -108,7 +108,7 @@ class RequestTypes
                 'require_documents' => true,
             ],
             'life_claim' => [
-                'icon' => 'life', 'sensitive' => true,
+                'icon' => 'life', 'sensitive' => true, 'group' => 'life', 'offered' => false,
                 'steps' => [
                     'person' => ['member' => ['member', true, ['manual' => true]]],
                     'event' => ['event_type' => ['select', true, ['options' => ['death', 'terminal_illness', 'total_permanent_disability', 'other']]],
@@ -119,7 +119,7 @@ class RequestTypes
                 'require_documents' => true,
             ],
             'disability_claim' => [
-                'icon' => 'disability', 'sensitive' => true,
+                'icon' => 'disability', 'sensitive' => true, 'group' => 'life',
                 'steps' => [
                     'person' => ['member' => ['member', true, ['manual' => true]]],
                     'event' => ['event_date' => ['date', true, ['past' => true]],
@@ -200,12 +200,28 @@ class RequestTypes
      */
     public static function live(): bool
     {
-        return (bool) (Setting::group(self::FEATURES)['requests_enabled'] ?? false);
+        return Features::on('requests');
     }
 
+    /**
+     * Types a client may start: offered to clients (V5.2: the generic life insurance claim is kept in the engine for
+     * existing records and possible later use, but not offered, because Death and Disability claims cover it) and
+     * enabled for this client.
+     */
     public static function enabled(Client $client): array
     {
-        return array_values(array_filter(array_keys(self::all()), fn ($t) => self::settings($client, $t)['enabled']));
+        return array_values(array_filter(array_keys(self::all()), fn ($t) => (self::get($t)['offered'] ?? true) && self::settings($client, $t)['enabled']));
+    }
+
+    /** V5.2: client-facing grouping of the request cards. */
+    public static function grouped(array $types): array
+    {
+        $out = [];
+        foreach ($types as $t) {
+            $out[self::get($t)['group'] ?? 'membership'][] = $t;
+        }
+
+        return array_filter(array_replace(['membership' => [], 'life' => []], $out));
     }
 
     /** Whether a field is shown for the given answers. */

@@ -30,23 +30,27 @@
     @yield('shell')
 @else
 @php
-    // V5.1: until WAFA Admin opens service requests, the Services entry carries a "Coming soon" tag and nothing that
-    // implies requests are being processed (no My Requests, no notification bell, no counts) is shown.
-    $reqLive = \App\Portal\Requests\RequestTypes::live();
+    // V5.1/V5.2: modules WAFA has not switched on keep their sidebar entry and preview page, with a small "Coming soon"
+    // tag; nothing that implies requests or tickets are being processed (no My Requests, no bell, no counts) is shown.
+    $feat = \App\Portal\Features::states();
+    $reqLive = $feat['requests'];
     $unread = $user && $reqLive ? \App\Models\Portal\PortalNotification::query()->where('client_user_id', $user->id)->whereNull('read_at')->count() : 0;
     $awaiting = $reqLive && $user?->may('requests') ? \App\Models\Portal\ServiceRequest::query()->visibleTo($user)->where('status', 'info_required')->count() : 0;
+    // Item: [route, icon, badge, label key, coming-soon, extra active routes]
     $groups = [
-        'insights' => array_filter([
-            $user?->may('dashboard') ? ['client.dashboard', 'dashboard', null] : null,
-            $user?->may('dashboard') ? ['client.analysis', 'analysis', null] : null,
+        // V5.2: one Insurance Analytics entry; Executive Overview and Detailed Analysis are tabs inside the workspace.
+        'analytics' => array_filter([
+            $user?->may('dashboard') ? ['client.dashboard', 'analytics', null, 'analytics', false, ['client.analysis']] : null,
         ]),
         'people' => array_filter([
             $user?->may('dashboard') && $user?->may('member_identity') ? ['client.employees', 'employees', null] : null,
             $user?->may('members') ? ['client.members', 'members', null] : null,
         ]),
         'services' => array_filter([
-            $user?->may('requests') ? ['client.requests.index', 'requests_new', null, null, ! $reqLive] : null,
-            $reqLive && $user?->may('requests') ? ['client.requests.mine', 'requests', $awaiting ?: null] : null,
+            $user?->may('requests') ? ['client.requests.index', 'requests_new', null, null, ! $reqLive, ['client.requests.create']] : null,
+            $reqLive && $user?->may('requests') ? ['client.requests.mine', 'requests', $awaiting ?: null, null, false, ['client.requests.show']] : null,
+            $user?->may('support') ? ['client.support.index', 'support', null, 'support', ! $feat['support'], ['client.support.*']] : null,
+            $user?->may('policies') ? ['client.policies', 'policies', null, 'policies', ! $feat['policies'], ['client.policies.*']] : null,
         ]),
         'account' => array_filter([
             $reqLive ? ['client.notifications', 'bell', $unread ?: null, 'notifications'] : null,
@@ -54,8 +58,7 @@
             $user?->may('users_manage') ? ['client.account.users', 'users', null] : null,
         ]),
     ];
-    $active = fn ($route) => request()->routeIs($route) || ($route === 'client.requests.mine' && request()->routeIs('client.requests.show'))
-        || ($route === 'client.requests.index' && request()->routeIs('client.requests.create'));
+    $active = fn ($it) => request()->routeIs($it[0], ...($it[5] ?? []));
 @endphp
 <div class="pt-app" data-app>
     <aside class="pt-side" id="pt-side" aria-label="{{ __('portal.portal') }}" data-side>
@@ -77,7 +80,7 @@
                 <details class="pt-nav__group" open data-navgroup="{{ $g }}">
                     <summary class="pt-nav__heading"><span>{{ __('portal.nav_groups.'.$g) }}</span>@include('portal.partials.icon', ['name' => 'chevron', 'size' => 16, 'class' => 'pt-nav__chev'])</summary>
                     @foreach ($items as $it)
-                        @php [$route, $icon, $badge] = $it; $label = $it[3] ?? $icon; $soon = $it[4] ?? false; $on = $active($route); @endphp
+                        @php [$route, $icon, $badge] = $it; $label = $it[3] ?? $icon; $soon = $it[4] ?? false; $on = $active($it); @endphp
                         <a href="{{ route($route) }}" @class(['pt-nav__item', 'is-active' => $on]) @if($on) aria-current="page" @endif>
                             @include('portal.partials.icon', ['name' => $icon, 'size' => 20])
                             <span class="pt-nav__label">{{ __('portal.nav5.'.$label) }}</span>

@@ -193,18 +193,28 @@ return [
     'forbidden' => 'Your role does not include this section.',
     // V5
     'req' => require __DIR__.'/portal_req.php',
-    'nav_groups' => ['insights' => 'Insights', 'people' => 'People', 'services' => 'Services', 'account' => 'Account'],
+    'nav_groups' => ['analytics' => 'Analytics', 'insights' => 'Insights', 'people' => 'People', 'services' => 'Services', 'account' => 'Account'],
     // V5.1: estimated (Offline) addition notices, shown only where the selected totals include one.
     'est' => [
         'label' => 'Includes an estimated addition',
+        // V5.2: compact line under applicable totals; the full explanation opens from the info button.
+        'short' => 'Includes estimated offline consumption.',
+        'more' => 'About this estimate',
         'company' => 'Displayed consumption totals include an estimated 10% addition to recorded consumption during insurance months 4–6. This estimated addition does not necessarily represent claims actually settled by the insurer.',
         'person' => 'This member’s displayed consumption includes an estimated 10% addition to recorded consumption during insurance months 4–6. This estimated addition does not necessarily represent claims actually settled by the insurer.',
         'family' => 'This family’s displayed consumption includes an estimated 10% addition to recorded consumption during insurance months 4–6. This estimated addition does not necessarily represent claims actually settled by the insurer.',
     ],
     'view_consumption' => 'View consumption',
-    'nav5' => ['dashboard' => 'Executive Dashboard', 'analysis' => 'Consumption Analysis', 'employees' => 'Employees & Families', 'members' => 'Active Members',
+    'nav5' => ['analytics' => 'Insurance Analytics', 'support' => 'Support Center', 'policies' => 'Policies & Benefits', 'dashboard' => 'Executive Dashboard', 'analysis' => 'Consumption Analysis', 'employees' => 'Employees & Families', 'members' => 'Active Members',
         'requests_new' => 'Service Requests', 'requests' => 'My Requests & Documents', 'notifications' => 'Notifications', 'account' => 'My Profile & Security',
         'users' => 'Portal users'],
+    // V5.2: Insurance Analytics workspace (one sidebar entry, two tabs).
+    'ws' => ['title' => 'Insurance Analytics', 'overview' => 'Executive Overview', 'overview_sub' => 'Key figures and trends at a glance',
+        'detail' => 'Detailed Analysis', 'detail_sub' => 'Filter by month, plan, region, service and provider'],
+    'soon_badge' => 'Coming soon',
+    'soon_prepared' => 'This service is being prepared and will be available soon.',
+    'support' => require __DIR__.'/portal_support.php',
+    'pol' => require __DIR__.'/portal_policies.php',
     'menu' => 'Menu',
     'close_menu' => 'Close menu',
     'collapse' => 'Collapse section',

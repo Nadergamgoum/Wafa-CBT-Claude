@@ -8,8 +8,10 @@ use App\Http\Controllers\InstallController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\Portal\AccountController as PortalAccount;
 use App\Http\Controllers\Portal\AuthController as PortalAuth;
+use App\Http\Controllers\Portal\PolicyController as PortalPolicies;
 use App\Http\Controllers\Portal\PortalController as Portal;
 use App\Http\Controllers\Portal\RequestController as PortalRequests;
+use App\Http\Controllers\Portal\SupportController as PortalSupport;
 use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\ServiceController;
@@ -64,6 +66,21 @@ Route::prefix('client')->name('client.')->middleware('portal')->group(function (
             Route::get('notifications', [PortalRequests::class, 'notifications'])->name('notifications');
             Route::post('notifications/read', [PortalRequests::class, 'readAll'])->name('notifications.read');
         });
+        // V5.2: Support Center. The landing page is always reachable (preview); everything else is refused on the server
+        // until WAFA Admin switches Support Center Tickets on.
+        Route::get('support', [PortalSupport::class, 'index'])->name('support.index');
+        Route::middleware('portal.feature:support')->group(function () {
+            Route::get('support/tickets', [PortalSupport::class, 'mine'])->name('support.mine');
+            Route::get('support/new', [PortalSupport::class, 'create'])->name('support.create');
+            Route::post('support/new', [PortalSupport::class, 'store'])->middleware('throttle:portal-requests')->name('support.store');
+            Route::get('support/tickets/{reference}', [PortalSupport::class, 'show'])->name('support.show');
+            Route::post('support/tickets/{reference}/reply', [PortalSupport::class, 'reply'])->middleware('throttle:portal-requests')->name('support.reply');
+            Route::get('support/tickets/{reference}/files/{file}', [PortalSupport::class, 'file'])->whereNumber('file')->name('support.file');
+        });
+        // V5.2: Policies & Benefits. The page is always reachable; published documents only once WAFA switches the content on.
+        Route::get('policies', [PortalPolicies::class, 'index'])->name('policies');
+        Route::get('policies/documents/{document}', [PortalPolicies::class, 'document'])->whereNumber('document')
+            ->middleware('portal.feature:policies')->name('policies.document');
         // V5: My profile & security; Client Administrators manage their organisation's portal users.
         Route::get('account', [PortalAccount::class, 'show'])->name('account');
         Route::post('account/profile', [PortalAccount::class, 'profile'])->name('account.profile');

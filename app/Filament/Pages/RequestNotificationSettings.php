@@ -10,7 +10,6 @@ use App\Portal\Requests\RequestTypes;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -22,7 +21,7 @@ use Filament\Schemas\Schema;
 use UnitEnum;
 
 /**
- * Whether clients may use online service requests at all (V5.1 switch, off = "Coming soon"), who at WAFA is e-mailed about service requests, and the (bilingual) wording of every request e-mail. E-mails never
+ * Who at WAFA is e-mailed about service requests, and the (bilingual) wording of every request e-mail. E-mails never
  * contain diagnoses, ID numbers, attachments or health data: only the reference, type and status, with a link to the
  * signed-in page. Uses the existing Email & SMTP settings.
  */
@@ -48,7 +47,7 @@ class RequestNotificationSettings extends Page
     public function mount(): void
     {
         $s = Notifier::settings();
-        $this->form->fill(['requests_enabled' => RequestTypes::live(), 'notify_emails' => $s['notify_emails'] ?? '', 'urgent_emails' => $s['urgent_emails'] ?? '', 'templates' => $s['templates'] ?? []]);
+        $this->form->fill(['notify_emails' => $s['notify_emails'] ?? '', 'urgent_emails' => $s['urgent_emails'] ?? '', 'templates' => $s['templates'] ?? []]);
     }
 
     public function form(Schema $schema): Schema
@@ -67,10 +66,7 @@ class RequestNotificationSettings extends Page
 
         return $schema->statePath('data')->components([
             Callout::make('Privacy')->description('Request e-mails carry only the reference, request type and status, plus a link to sign in. Placeholders: :reference, :type, :status. Leave a field empty to use the default wording shown in grey.')->info()->columnSpanFull(),
-            Section::make('Client access')->description('While off, clients see the six request cards as "Coming soon" and every request page, API and submission is refused on the server. Workflows, data and these Admin tools stay in place.')->schema([
-                Toggle::make('requests_enabled')->label('Enable online service requests for clients')
-                    ->helperText('Applies to all client portals at once, with no rebuild or redeploy. Per-client request types are set under Clients → Service requests.'),
-            ]),
+            Callout::make('Client access: '.(RequestTypes::live() ? 'ON' : 'OFF (Coming soon)'))->description('Online service requests are switched on or off under Client portal → Feature switches (with Support Center Tickets and Client Policy & Benefits Content). While off, clients see the request cards as "Coming soon" and every request page, API and submission is refused on the server.')->columnSpanFull(),
             Section::make('WAFA recipients')->columns(2)->schema([
                 TextInput::make('notify_emails')->label('New requests and client replies')->helperText('Comma-separated. Empty = the enquiry recipient from Email & SMTP. When a request is assigned, only the assignee is e-mailed.')->maxLength(500),
                 TextInput::make('urgent_emails')->label('Also notify for urgent requests')->helperText('Comma-separated designated staff.')->maxLength(500),
@@ -104,11 +100,6 @@ class RequestNotificationSettings extends Page
         }
         Setting::put(Notifier::SETTINGS, ['notify_emails' => $clean($d['notify_emails'] ?? ''), 'urgent_emails' => $clean($d['urgent_emails'] ?? ''), 'templates' => $templates]);
         AuditLog::record('requests.notifications_saved', null, ['admin' => auth()->id()]);
-        $live = (bool) ($d['requests_enabled'] ?? false);
-        if ($live !== RequestTypes::live()) {
-            Setting::put(RequestTypes::FEATURES, array_merge(Setting::group(RequestTypes::FEATURES), ['requests_enabled' => $live]));
-            AuditLog::record($live ? 'requests.enabled' : 'requests.disabled', null, ['admin' => auth()->id()]);
-        }
         Notification::make()->success()->title('Saved')->send();
         $this->mount();
     }
